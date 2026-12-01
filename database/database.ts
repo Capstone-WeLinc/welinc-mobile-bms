@@ -55,7 +55,15 @@ const MIGRATIONS: Record<number, (db: SQLite.SQLiteDatabase) => Promise<void>> =
   3: rebuildPostServiceRecordsIfOutdated,
   4: addNotificationProfileField,
   5: migrateToVersion5,
+  6: migrateToVersion6,
 };
+
+/** Spec bms/0039: the add-on list read from the backend, cached for offline use. */
+async function migrateToVersion6(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.execAsync(
+    "CREATE TABLE IF NOT EXISTS add_ons (key TEXT PRIMARY KEY NOT NULL, label TEXT NOT NULL, price REAL NOT NULL CHECK (price >= 0), sortOrder INTEGER NOT NULL DEFAULT 0)",
+  );
+}
 
 /**
  * Spec bms/0022: post_service_records gets syncBlocked, lastError and baseVersion (rebuilt from

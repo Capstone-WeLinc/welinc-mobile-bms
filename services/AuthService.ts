@@ -14,6 +14,7 @@ import {
   installMobileAuth,
   refreshAccessToken,
 } from "./mobileAuthRefresh";
+import { logHandled } from "../utils/log";
 
 const DEFAULT_API_BASE_URL = "http://localhost:3000";
 
@@ -280,7 +281,7 @@ export class AuthService {
         try {
           await this.api.post("/auth/logout", { refreshToken, clientId: MOBILE_CLIENT_ID });
         } catch (error) {
-          console.warn("[Auth] Unable to end the session on the server", error);
+          logHandled("[Auth] Could not end the session on the server; signed out on this phone", error);
         }
       }
     }

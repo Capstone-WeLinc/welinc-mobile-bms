@@ -39,7 +39,7 @@ function CardFooter({ jobOrder, record, onEdit }: { jobOrder: JobOrder; record?:
             <View style={styles.submittedIcon}>
               <CheckIcon size={12} />
             </View>
-            <Text style={styles.submittedText}>{locked ? "Finalized by office" : "Record submitted · Job done"}</Text>
+            <Text style={styles.submittedText}>{locked ? "Finalized" : "Record submitted · Job done"}</Text>
           </View>
           {state ? <Text style={[styles.sendState, record?.syncBlocked && styles.sendStateError]}>{state}</Text> : null}
         </View>

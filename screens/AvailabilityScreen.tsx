@@ -20,6 +20,7 @@ import { useAvailabilityStore, useMyWeeklyAvailability } from "../stores/availab
 import { useCurrentUser } from "../stores/userStore";
 import type { LeaveRequest, LeaveType, Weekday, WeeklyAvailability } from "../types/bms";
 import { formatShortDate, inclusiveDayCount } from "../utils/dates";
+import { logHandled } from "../utils/log";
 
 function FieldLabel({ children, required = false }: { children: string; required?: boolean }) {
   return (
@@ -168,7 +169,7 @@ export function AvailabilityScreen() {
     try {
       await loadAvailability(user.id);
     } catch (error) {
-      console.warn("[Availability] Refresh failed", error);
+      logHandled("[Availability] Refresh failed; showing saved data", error);
     } finally {
       setRefreshing(false);
     }

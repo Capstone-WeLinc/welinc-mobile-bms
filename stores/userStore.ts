@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { authService, USE_SEEDER_AUTH } from "../services/AuthService";
 import { SessionExpiredError, syncService } from "../services/SyncService";
 import type { TeamMember } from "../types/bms";
+import { logHandled } from "../utils/log";
 
 type ProfileUpdate = Pick<TeamMember, "firstName" | "lastName" | "email" | "phone">;
 
@@ -34,7 +35,7 @@ export const useUserStore = create<UserState>((set, get) => ({
       // Best effort: send queued post-service records while the session is still valid.
       await syncService
         .sync({ isDriver: get().user?.role === "driver" })
-        .catch((error) => console.warn("[Auth] Sync before sign-out failed", error));
+        .catch((error) => logHandled("[Auth] Sync before sign-out failed", error));
     }
     await authService.logout();
     set({ user: null, deletionRequested: false });
