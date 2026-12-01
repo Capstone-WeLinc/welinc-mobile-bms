@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "bms_mobile.db";
-export const DATABASE_VERSION = 5;
+export const DATABASE_VERSION = 6;
 
 // Row shapes as stored in SQLite. Booleans are 0/1 and arrays/objects are JSON text.
 // Repositories convert these to and from the app types in types/bms.ts.
@@ -191,6 +191,15 @@ export const CREATE_TABLES_SQL = `
     readSyncPending INTEGER NOT NULL DEFAULT 0 CHECK (readSyncPending IN (0, 1)),
     profileField TEXT,
     PRIMARY KEY (userId, id)
+  );
+
+  -- The post-service add-ons and prices last read from the BMS backend (spec bms/0039).
+  -- Not user data: kept when another person signs in.
+  CREATE TABLE IF NOT EXISTS add_ons (
+    key TEXT PRIMARY KEY NOT NULL,
+    label TEXT NOT NULL,
+    price REAL NOT NULL CHECK (price >= 0),
+    sortOrder INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS sync_metadata (

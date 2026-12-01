@@ -13,7 +13,7 @@ import { CaretDownIcon, CheckIcon, ChevronIcon } from "../components/BmsIcons";
 import { OptionPickerModal } from "../components/OptionPickerModal";
 import { COLORS } from "../constants/colors";
 import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
-import { ADD_ONS } from "../seeders/addOns";
+import { getAddOns } from "../services/AddOnCatalog";
 import { ADD_ON_PAYMENTS, PAYMENT_METHODS, toPaymentMethod } from "../seeders/payments";
 import type { AddOnPayment, JobOrder, PaymentMethod, PostServiceRecord } from "../types/bms";
 import { formatPeso, getPaymentBreakdown } from "../utils/money";
@@ -25,7 +25,7 @@ type FieldKey = "arrival" | "notes" | "issue";
  * Null when there is nothing to say (sent, or never submitted).
  */
 export function syncNotice(record: PostServiceRecord | undefined, locked: boolean): { tone: "info" | "warning" | "error"; text: string } | null {
-  if (locked) return { tone: "info", text: "Finalized by office. This record can no longer be changed." };
+  if (locked) return { tone: "info", text: "This record is finalized and can no longer be changed." };
   if (!record) return null;
   if (record.syncBlocked) return { tone: "error", text: `Not sent: ${record.lastError ?? "the server refused this record"}. Fix it and submit again.` };
   if (record.syncPending && record.lastError) return { tone: "warning", text: `Not sent yet: ${record.lastError} It will be retried automatically.` };
@@ -97,7 +97,7 @@ export function PostServiceFormScreen({
   const [picker, setPicker] = useState<"paymentMethod" | "addOnPayment" | null>(null);
   const [triedSubmit, setTriedSubmit] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  // Finalized on the web: the driver can only read the record (spec bms/0022).
+  // Finalized on the web: the driver can only read the record (spec bms/0022, bms/0039).
   const readOnly = jobOrder.postServiceLocked;
   const notice = syncNotice(existingRecord, readOnly);
 
@@ -138,7 +138,8 @@ export function PostServiceFormScreen({
   }, [onBack]);
 
   const bookingTotal = jobOrder.charges.reduce((sum, line) => sum + line.amount, 0);
-  const addOnsTotal = ADD_ONS.filter((a) => addOnKeys.includes(a.key)).reduce((sum, a) => sum + a.price, 0);
+  const addOns = getAddOns();
+  const addOnsTotal = addOns.filter((a) => addOnKeys.includes(a.key)).reduce((sum, a) => sum + a.price, 0);
   const payment = getPaymentBreakdown(bookingTotal + addOnsTotal, jobOrder.downPayment);
   const peso = (amount: number) => formatPeso(amount, { alwaysShowCents: true });
   const arrivalTime = toTime24(hour, minute, period);
@@ -329,7 +330,7 @@ export function PostServiceFormScreen({
         {/* Add-ons */}
         <FieldLabel>Add-ons</FieldLabel>
         <View style={styles.addOns}>
-          {ADD_ONS.map((addOn) => {
+          {addOns.map((addOn) => {
             const checked = addOnKeys.includes(addOn.key);
             return (
               <TouchableOpacity
@@ -362,7 +363,9 @@ export function PostServiceFormScreen({
           </Text>
           <CaretDownIcon size={18} />
         </TouchableOpacity>
-        <Text style={styles.hint}>How the client paid for this booking. Booked as: {jobOrder.paymentMethod}.</Text>
+        <Text style={styles.hint}>
+          How the client paid for this booking.{jobOrder.paymentMethod?.trim() ? ` Booked as: ${jobOrder.paymentMethod}.` : ""}
+        </Text>
         {triedSubmit && errors.paymentMethod ? <Text style={styles.errorText}>{errors.paymentMethod}</Text> : null}
 
         {addOnKeys.length > 0 ? (

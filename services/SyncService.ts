@@ -1,13 +1,14 @@
 import axios, { type AxiosInstance } from "axios";
 
 import { clearDatabase, getDatabase } from "../database/database";
-import { ADD_ONS } from "../seeders/addOns";
+import { addOnKeyFor, addOnName, loadCachedAddOns, refreshAddOns } from "./AddOnCatalog";
 import { fromWebAddOnPayment, fromWebPaymentMethod } from "../seeders/payments";
 import { JobOrderRepository } from "../repositories/JobOrderRepository";
 import { PostServiceRepository } from "../repositories/PostServiceRepository";
 import type { JobOrder, PostServiceRecord } from "../types/bms";
 import { authService, getApiErrorMessage } from "./AuthService";
 import { SessionExpiredError } from "./mobileAuthRefresh";
+import { logHandled } from "../utils/log";
 
 export { SessionExpiredError };
 
@@ -18,7 +19,7 @@ const POST_SERVICE_STATUS_PATH = "/bms/post-service/mine";
 /** Completion: the driver sends a job order's post-service form (the job order id is the booking UUID). */
 const postServicePath = (jobOrderId: string) => `/bms/post-service/mine/${encodeURIComponent(jobOrderId)}`;
 
-const FINALIZED_MESSAGE = "Finalized by office. This record can no longer be changed.";
+const FINALIZED_MESSAGE = "This record is finalized and can no longer be changed.";
 
 export type SyncResult = {
   /** "offline": the server could not be reached; the screens show the SQLite cache. */
@@ -43,6 +44,8 @@ type ServerPostService = {
   bookingUuid?: string; postServiceStatus?: string; status?: string; arrivalTime?: string | null;
   additionalMaterials?: string[]; completionNotes?: string | null; issueReported?: boolean; issueDetails?: string | null;
   reportedPaymentMethod?: string | null; reportedAddOnPayment?: string | null; version?: string | null;
+  /** Spec bms/0039: whether the service was marked done (the status no longer says so). */
+  serviceCompleted?: boolean;
 };
 
 const LAST_SYNC_KEY = "lastSuccessfulSyncAt";
@@ -72,7 +75,7 @@ function toUploadBody(record: PostServiceRecord) {
   return {
     serviceCompleted: record.serviceCompleted,
     arrivalTime: record.arrivalTime,
-    addOns: record.addOnKeys.map((key) => ADD_ONS.find((addOn) => addOn.key === key)?.label ?? key),
+    addOns: record.addOnKeys.map(addOnName),
     paymentMethod: record.paymentMethod,
     addOnPayment: record.addOnPayment,
     completionNotes: record.completionNotes,
@@ -95,10 +98,13 @@ function toTime24(value: string | null | undefined, fallback: string): string {
 
 /** The office's version of a record, in the app's fields. What the server doesn't hold keeps the phone's value. */
 function fromServer(current: ServerPostService, local: PostServiceRecord): PostServiceRecord {
-  const addOnKeys = (current.additionalMaterials ?? []).map((name) => ADD_ONS.find((addOn) => addOn.label === name)?.key ?? name);
+  const addOnKeys = (current.additionalMaterials ?? []).map(addOnKeyFor);
   return {
     ...local,
-    serviceCompleted: (current.postServiceStatus ?? "Pending Review") !== "Pending Review",
+    // An open record shows Pending Review whether or not the service was done (spec bms/0039)
+    serviceCompleted: typeof current.serviceCompleted === "boolean"
+      ? current.serviceCompleted
+      : !["Pending Review", undefined].includes(current.postServiceStatus),
     arrivalTime: toTime24(current.arrivalTime, local.arrivalTime),
     addOnKeys,
     paymentMethod: fromWebPaymentMethod(current.reportedPaymentMethod) ?? local.paymentMethod,
@@ -193,6 +199,8 @@ class SyncService {
   private async perform({ isDriver }: SyncOptions): Promise<SyncResult> {
     const db = await getDatabase();
     const records = new PostServiceRepository(db);
+    // The add-on list saved on this phone, so names map to the same keys as when the records were made
+    if (isDriver) await loadCachedAddOns(db);
 
     // 1. Upload first, so the snapshot downloaded next already includes them. Helpers have none.
     const uploadErrors: string[] = [];
@@ -218,7 +226,7 @@ class SyncService {
           // e.g. the job order isn't distributed yet, or the server is down: retried on the next sync.
           await records.markRetrying(record.jobOrderId, record.submittedAt, message);
         }
-        console.warn(`[Sync] Post-service for job order ${record.jobOrderId} not accepted: ${message}`);
+        logHandled(`[Sync] Post-service for job order ${record.jobOrderId} not accepted: ${message}`);
         uploadErrors.push(message);
       }
     }
@@ -258,6 +266,9 @@ class SyncService {
         syncedAt,
       );
     });
+
+    // 4. The add-ons and prices for the post-service form (spec bms/0039); a failure keeps the saved list.
+    if (isDriver) await refreshAddOns(this.api, db);
 
     const pendingUploads = (await records.getPendingRecords()).length;
     console.info(`[Sync] ${jobOrders.length} job orders downloaded, ${pendingUploads} post-service record(s) still queued`);

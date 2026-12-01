@@ -23,6 +23,7 @@ import { ForgotPasswordScreen } from "./screens/ForgotPasswordScreen";
 import { LoginScreen } from "./screens/LoginScreen";
 import { SplashScreen } from "./screens/SplashScreen";
 import { initializeDatabase } from "./database/database";
+import { loadCachedAddOns } from "./services/AddOnCatalog";
 import { authService, USE_SEEDER_AUTH } from "./services/AuthService";
 import { syncService } from "./services/SyncService";
 import { useAvailabilityStore } from "./stores/availabilityStore";
@@ -131,7 +132,8 @@ export default function App() {
   useEffect(() => {
     let mounted = true;
     const restore = authService.restoreSession().catch(() => null);
-    Promise.all([initializeDatabase(), restore])
+    // The add-on list saved by the last sync, for the post-service form offline (spec bms/0039)
+    Promise.all([initializeDatabase().then(async (db) => { await loadCachedAddOns(db); return db; }), restore])
       .then(([, restored]) => mounted && setUser(restored))
       .catch((error) => {
         console.error("[App] Startup failed", error);

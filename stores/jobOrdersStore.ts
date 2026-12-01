@@ -10,6 +10,7 @@ import { SessionExpiredError, syncService, type SyncResult } from "../services/S
 import type { JobOrder, PostServiceRecord } from "../types/bms";
 import { isAssignedTo } from "../utils/assignments";
 import { useUserStore } from "./userStore";
+import { logHandled } from "../utils/log";
 
 type JobOrdersState = {
   jobOrders: JobOrder[];
@@ -61,7 +62,7 @@ export const useJobOrdersStore = create<JobOrdersState>((set, get) => ({
           await useUserStore.getState().expireSession();
           return;
         }
-        console.warn("[JobOrders] Sync failed; showing cached job orders", error);
+        logHandled("[JobOrders] Sync failed; showing saved job orders", error);
         set({ syncError: error instanceof Error ? error.message : String(error) });
       }
     }

@@ -13,6 +13,7 @@ import { useCurrentUser, useUserStore } from "../stores/userStore";
 import type { ProfileField, TeamMember } from "../types/bms";
 import { PASSWORD_RULES, meetsPasswordRules } from "../utils/passwordRules";
 import { formatPhMobile, isValidPhLocal, phLocalDigits } from "../utils/phone";
+import { logHandled } from "../utils/log";
 
 const ROLE_LABELS: Record<TeamMember["role"], string> = { driver: "Driver", helper: "Helper" };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -226,7 +227,7 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
     try {
       await refreshProfile();
     } catch (error) {
-      console.warn("[Profile] Refresh failed", error);
+      logHandled("[Profile] Refresh failed; showing saved data", error);
     } finally {
       setRefreshing(false);
     }

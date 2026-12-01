@@ -9,6 +9,7 @@ import { fetchBmsNotifications, sendRead, sendReadAll } from "../services/BmsNot
 import type { AppNotification, TeamRole, TeamMember } from "../types/bms";
 import { buildJobOrderNotices } from "../utils/jobOrderNotices";
 import { useJobOrdersStore } from "./jobOrdersStore";
+import { logHandled } from "../utils/log";
 
 type NotificationsState = {
   /** Signed-in user the current list belongs to */
@@ -55,8 +56,8 @@ async function syncForUser(user: TeamMember): Promise<void> {
 
   const jobOrders = useJobOrdersStore.getState().jobOrders;
   const [account, bms] = await Promise.allSettled([fetchAccountNotifications(user), fetchBmsNotifications(user, jobOrders)]);
-  if (account.status === "rejected") console.warn("[Notifications] Account notifications unavailable; keeping the saved ones", account.reason);
-  if (bms.status === "rejected") console.warn("[Notifications] Job order notifications unavailable; keeping the saved ones", bms.reason);
+  if (account.status === "rejected") logHandled("[Notifications] Account notifications unavailable; keeping the saved ones", account.reason);
+  if (bms.status === "rejected") logHandled("[Notifications] Job order notifications unavailable; keeping the saved ones", bms.reason);
   const local = buildJobOrderNotices(user, jobOrders);
 
   await db.withExclusiveTransactionAsync(async (txn) => {
@@ -73,7 +74,7 @@ function sendReadInBackground(userId: string, ids: string[], all: boolean) {
   void (async () => {
     const ok = all ? await sendReadAll() : await sendRead(ids[0]);
     if (ok) await new NotificationRepository(await getDatabase()).clearPendingReads(userId, ids);
-  })().catch((error) => console.warn("[Notifications] Read not sent yet; will retry on the next sync", error));
+  })().catch((error) => logHandled("[Notifications] Read not sent yet; will retry on the next sync", error));
 }
 
 async function readForUser(userId: string): Promise<AppNotification[]> {
