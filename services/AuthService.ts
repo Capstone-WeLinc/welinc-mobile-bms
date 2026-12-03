@@ -1,4 +1,5 @@
 import axios, { isAxiosError, type AxiosInstance } from "axios";
+import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -18,13 +19,39 @@ import { logHandled } from "../utils/log";
 
 const DEFAULT_API_BASE_URL = "http://localhost:3000";
 
-/**
- * The suite gateway (welinc-workspace, port 3000). It routes `/auth/*` to shared auth
- * (welinc-auth) and `/bms/*` to the BMS backend.
- * On a phone, use this computer's Wi-Fi IP address, e.g. http://192.168.1.20:3000.
- */
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "") || DEFAULT_API_BASE_URL;
+function isLocalNetworkHost(host: string): boolean {
+  if (host === "localhost" || host.endsWith(".local")) return true;
+  const octets = host.split(".").map(Number);
+  if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  return octets[0] === 10 ||
+    (octets[0] === 192 && octets[1] === 168) ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31);
+}
+
+/** Resolve the host Expo is serving this development bundle from, so a phone follows
+ * the laptop's current Wi-Fi address without a hand-edited IP in .env. */
+function resolveApiBaseUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "");
+  if (configured) return configured;
+
+  if (__DEV__ && Platform.OS !== "web") {
+    const hostUri = Constants.expoConfig?.hostUri;
+    if (hostUri) {
+      try {
+        const uri = hostUri.includes("://") ? hostUri : `http://${hostUri}`;
+        const host = new URL(uri).hostname;
+        if (isLocalNetworkHost(host)) return `http://${host}:3000`;
+      } catch {
+        // Use the normal local fallback if Expo did not provide a parseable host.
+      }
+    }
+  }
+
+  return DEFAULT_API_BASE_URL;
+}
+
+/** The suite gateway routes `/auth/*` to shared auth and `/bms/*` to BMS. */
+export const API_BASE_URL = resolveApiBaseUrl();
 
 /**
  * Sign in with the seeder accounts in seeders/user.ts instead of the backend:
