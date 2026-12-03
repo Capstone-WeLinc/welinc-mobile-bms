@@ -18,7 +18,7 @@ import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
 import { LEAVE_TYPES, WEEKDAYS } from "../seeders/availability";
 import { useAvailabilityStore, useMyWeeklyAvailability } from "../stores/availabilityStore";
 import { useCurrentUser } from "../stores/userStore";
-import type { LeaveRequest, LeaveType, Weekday, WeeklyAvailability } from "../types/bms";
+import type { LeaveRequest, LeaveRequestRecord, LeaveType, Weekday, WeeklyAvailability } from "../types/bms";
 import { formatShortDate, inclusiveDayCount } from "../utils/dates";
 import { logHandled } from "../utils/log";
 
@@ -63,6 +63,7 @@ function DayCheckbox({
 }
 
 const EMPTY_LEAVE = { leaveType: null as LeaveType | null, startDate: null as string | null, endDate: null as string | null, reason: "" };
+const EMPTY_LEAVE_REQUESTS: LeaveRequestRecord[] = [];
 
 export function AvailabilityScreen() {
   // Weekly availability
@@ -70,11 +71,14 @@ export function AvailabilityScreen() {
   const { availability: savedAvailability, isSet: availabilitySet } = useMyWeeklyAvailability(user);
   const saveWeekly = useAvailabilityStore((s) => s.saveWeekly);
   const submitLeaveRequest = useAvailabilityStore((s) => s.submitLeave);
+  const savedLeaveRequests = useAvailabilityStore((s) => s.leaveRequestsByUser[user.id]);
+  const leaveRequests = savedLeaveRequests ?? EMPTY_LEAVE_REQUESTS;
   const loadAvailability = useAvailabilityStore((s) => s.loadForUser);
   const [refreshing, setRefreshing] = useState(false);
   const [draftAvailability, setDraftAvailability] = useState<WeeklyAvailability>(savedAvailability);
   const [editing, setEditing] = useState(false);
   const [availabilityMessage, setAvailabilityMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [savingAvailability, setSavingAvailability] = useState(false);
 
   // Leave request
   const [leave, setLeave] = useState(EMPTY_LEAVE);
@@ -86,6 +90,17 @@ export function AvailabilityScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const reasonFocused = useRef(false);
   const keyboardHeight = useKeyboardHeight();
+
+  useEffect(() => {
+    let active = true;
+    void loadAvailability(user.id).catch((error: unknown) => {
+      if (!active) return;
+      const message = error instanceof Error ? error.message : "Unable to load weekly availability.";
+      setAvailabilityMessage({ type: "error", text: message });
+      logHandled("[Availability] Failed to load saved schedule", error);
+    });
+    return () => { active = false; };
+  }, [loadAvailability, user.id]);
 
   useEffect(() => {
     if (keyboardHeight > 0 && reasonFocused.current) {
@@ -120,9 +135,23 @@ export function AvailabilityScreen() {
       setAvailabilityMessage({ type: "error", text: "Select at least one day you can work." });
       return;
     }
-    await saveWeekly(user.id, draftAvailability);
-    setEditing(false);
-    setAvailabilityMessage({ type: "success", text: "Weekly availability saved." });
+    setSavingAvailability(true);
+    try {
+      const result = await saveWeekly(user.id, draftAvailability);
+      setEditing(false);
+      setAvailabilityMessage({
+        type: "success",
+        text: result === "queued"
+          ? "Saved on this device. It will sync when you're back online."
+          : "Weekly availability saved.",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save weekly availability.";
+      setAvailabilityMessage({ type: "error", text: message });
+      logHandled("[Availability] Save failed", error);
+    } finally {
+      setSavingAvailability(false);
+    }
   };
 
   const updateLeave = (patch: Partial<typeof EMPTY_LEAVE>) => {
@@ -138,8 +167,8 @@ export function AvailabilityScreen() {
   const totalDays = leave.startDate && leave.endDate ? inclusiveDayCount(leave.startDate, leave.endDate) : null;
 
   const submitLeave = async () => {
-    if (!leave.leaveType || !leave.startDate || !leave.endDate) {
-      setLeaveMessage({ type: "error", text: "Please select a leave type, start date and end date." });
+    if (!leave.leaveType || !leave.startDate || !leave.endDate || !leave.reason.trim()) {
+      setLeaveMessage({ type: "error", text: "Please select a leave type, start date, end date and enter a reason." });
       return;
     }
     const request: LeaveRequest = {
@@ -151,9 +180,18 @@ export function AvailabilityScreen() {
     };
     setSubmitting(true);
     try {
-      await submitLeaveRequest(user.id, request);
+      const result = await submitLeaveRequest(user.id, request);
       setLeave(EMPTY_LEAVE);
-      setLeaveMessage({ type: "success", text: "Leave request sent. You'll be notified once the administrator reviews it." });
+      setLeaveMessage({
+        type: "success",
+        text: result === "queued"
+          ? "Saved on this device. Your leave request will be sent when you're back online."
+          : "Leave request sent. You'll be notified once the administrator reviews it.",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to submit the leave request.";
+      setLeaveMessage({ type: "error", text: message });
+      logHandled("[Availability] Leave request submission failed", error);
     } finally {
       setSubmitting(false);
     }
@@ -163,12 +201,14 @@ export function AvailabilityScreen() {
   const weekdayRows = WEEKDAYS.slice(0, 6);
   const sunday = WEEKDAYS[6];
 
-  /** Pull to refresh: reload the saved availability and leave requests (on this phone until the BMS backend has routes). */
+  /** Pull to refresh the locally cached and server-saved availability and leave requests. */
   const refresh = async () => {
     setRefreshing(true);
     try {
       await loadAvailability(user.id);
     } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to refresh availability.";
+      setAvailabilityMessage({ type: "error", text: message });
       logHandled("[Availability] Refresh failed; showing saved data", error);
     } finally {
       setRefreshing(false);
@@ -226,11 +266,11 @@ export function AvailabilityScreen() {
               <Text style={styles.secondaryButtonText}>{editing ? "Cancel" : "Edit"}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.primaryButton, (!editing || !hasChanges) && styles.buttonDisabled]}
+              style={[styles.primaryButton, (!editing || !hasChanges || savingAvailability) && styles.buttonDisabled]}
               onPress={() => void saveAvailability()}
-              disabled={!editing || !hasChanges}
+              disabled={!editing || !hasChanges || savingAvailability}
             >
-              <Text style={styles.primaryButtonText}>Save Changes</Text>
+              <Text style={styles.primaryButtonText}>{savingAvailability ? "Saving..." : "Save Changes"}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -274,7 +314,7 @@ export function AvailabilityScreen() {
             </Text>
           </View>
 
-          <FieldLabel>Reason for leave</FieldLabel>
+          <FieldLabel required>Reason for leave</FieldLabel>
           <TextInput
             style={styles.textArea}
             value={leave.reason}
@@ -306,6 +346,55 @@ export function AvailabilityScreen() {
               <Text style={styles.primaryButtonText}>{submitting ? "Submitting..." : "Submit Leave Request"}</Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>My Leave Requests</Text>
+          <Text style={styles.cardSubtitle}>View your submitted leave details and approval status.</Text>
+          {leaveRequests.length === 0 ? (
+            <Text style={styles.noticeText}>You haven't filed any leave requests yet.</Text>
+          ) : (
+            <View style={styles.leaveRequestList}>
+              {leaveRequests.map((request) => {
+                const leaveTypeLabel = LEAVE_TYPES.find((type) => type.key === request.leaveType)?.label ?? "Leave";
+                const statusLabel = request.syncPending
+                  ? "Waiting to sync"
+                  : request.status === "REQUESTED"
+                    ? "Pending"
+                    : request.status.charAt(0) + request.status.slice(1).toLowerCase();
+                const statusStyle = request.syncPending
+                  ? styles.leaveStatusOffline
+                  : request.status === "APPROVED"
+                    ? styles.leaveStatusApproved
+                    : request.status === "REJECTED"
+                      ? styles.leaveStatusRejected
+                      : request.status === "WITHDRAWN"
+                        ? styles.leaveStatusOffline
+                        : styles.leaveStatusPending;
+                const dayCount = inclusiveDayCount(request.startDate, request.endDate);
+
+                return (
+                  <View key={request.id} style={styles.leaveRequest}>
+                    <View style={styles.leaveRequestHeader}>
+                      <Text style={styles.leaveRequestTitle}>{leaveTypeLabel}</Text>
+                      <Text style={[styles.leaveStatus, statusStyle]}>{statusLabel}</Text>
+                    </View>
+                    <Text style={styles.leaveRequestDetail}>
+                      {formatShortDate(request.startDate)} – {formatShortDate(request.endDate)}
+                      {" · "}{dayCount} day{dayCount === 1 ? "" : "s"}
+                    </Text>
+                    <Text style={styles.leaveRequestReason}>{request.reason}</Text>
+                    {request.syncPending ? (
+                      <Text style={styles.leaveRequestNote}>This request is saved on this device and hasn't been sent yet.</Text>
+                    ) : null}
+                    {request.status === "REJECTED" && request.decisionReason ? (
+                      <Text style={styles.leaveRequestNote}>Admin's reason: {request.decisionReason}</Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -459,4 +548,23 @@ const styles = StyleSheet.create({
   successText: { color: COLORS.success, fontSize: 15, fontWeight: "700", marginTop: 12 },
   noticeText: { color: COLORS.muted, fontSize: 15, fontWeight: "600", marginTop: 12 },
   errorText: { color: COLORS.danger, fontSize: 15, fontWeight: "700", marginTop: 12 },
+
+  leaveRequestList: { gap: 12 },
+  leaveRequest: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    padding: 14,
+    backgroundColor: COLORS.inputBackground,
+  },
+  leaveRequestHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  leaveRequestTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: COLORS.navy },
+  leaveStatus: { overflow: "hidden", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12, fontWeight: "800" },
+  leaveStatusPending: { color: "#8a5a00", backgroundColor: "#fff2cc" },
+  leaveStatusApproved: { color: COLORS.success, backgroundColor: "#e8f5e9" },
+  leaveStatusRejected: { color: COLORS.danger, backgroundColor: "#fdecea" },
+  leaveStatusOffline: { color: COLORS.muted, backgroundColor: COLORS.navySoft },
+  leaveRequestDetail: { color: COLORS.text, fontSize: 14, fontWeight: "600", marginTop: 10 },
+  leaveRequestReason: { color: COLORS.muted, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  leaveRequestNote: { color: COLORS.muted, fontSize: 13, lineHeight: 18, marginTop: 8 },
 });

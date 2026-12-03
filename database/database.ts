@@ -56,7 +56,20 @@ const MIGRATIONS: Record<number, (db: SQLite.SQLiteDatabase) => Promise<void>> =
   4: addNotificationProfileField,
   5: migrateToVersion5,
   6: migrateToVersion6,
+  7: migrateToVersion7,
 };
+
+async function migrateToVersion7(db: SQLite.SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(leave_requests)");
+  if (!columns.some((column) => column.name === "status")) {
+    await db.execAsync(
+      "ALTER TABLE leave_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED', 'APPROVED', 'REJECTED', 'WITHDRAWN'))",
+    );
+  }
+  if (!columns.some((column) => column.name === "decisionReason")) {
+    await db.execAsync("ALTER TABLE leave_requests ADD COLUMN decisionReason TEXT");
+  }
+}
 
 /** Spec bms/0039: the add-on list read from the backend, cached for offline use. */
 async function migrateToVersion6(db: SQLite.SQLiteDatabase): Promise<void> {

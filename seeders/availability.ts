@@ -1,7 +1,5 @@
 import type { LeaveType, Weekday, WeeklyAvailability } from "../types/bms";
 
-// TODO: load and save these through the BMS backend once the availability/leave endpoints exist.
-
 export const WEEKDAYS: Array<{ key: Weekday; label: string }> = [
   { key: "MONDAY", label: "Monday" },
   { key: "TUESDAY", label: "Tuesday" },

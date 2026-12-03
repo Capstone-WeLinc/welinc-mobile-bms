@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "bms_mobile.db";
-export const DATABASE_VERSION = 6;
+export const DATABASE_VERSION = 7;
 
 // Row shapes as stored in SQLite. Booleans are 0/1 and arrays/objects are JSON text.
 // Repositories convert these to and from the app types in types/bms.ts.
@@ -75,6 +75,8 @@ export interface LeaveRequestRow {
   reason: string;
   submittedAt: string;
   syncPending: number;
+  status: string;
+  decisionReason: string | null;
 }
 
 export interface NotificationRow {
@@ -175,6 +177,8 @@ export const CREATE_TABLES_SQL = `
     reason TEXT NOT NULL DEFAULT '',
     submittedAt TEXT NOT NULL,
     syncPending INTEGER NOT NULL DEFAULT 1 CHECK (syncPending IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')),
+    decisionReason TEXT,
     CHECK (endDate >= startDate)
   );
 

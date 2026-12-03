@@ -108,6 +108,16 @@ export type LeaveRequest = {
   reason: string;
 };
 
+export type LeaveRequestStatus = "REQUESTED" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+
+export type LeaveRequestRecord = Omit<LeaveRequest, "submittedAt"> & {
+  id: string;
+  submittedAt: string;
+  status: LeaveRequestStatus;
+  syncPending: boolean;
+  decisionReason: string | null;
+};
+
 export type AddOn = {
   key: string;
   label: string;
