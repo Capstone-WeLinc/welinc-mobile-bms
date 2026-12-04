@@ -39,6 +39,8 @@ export type JobOrder = {
   postServiceFormSubmitted: boolean;
   /** The office finalized the post-service record on the web; the form is read-only */
   postServiceLocked: boolean;
+  postServiceReturned?: boolean;
+  postServiceReturnReason?: string | null;
 
   // Client
   clientName: string;
@@ -64,6 +66,8 @@ export type JobOrder = {
   helperNames: string[];
   garage: string;
   vehicle: string;
+  /** Existing VMMS vehicle ID from the confirmed dispatch assignment; null for subcontracted trips. */
+  vehicleId?: string | null;
 
   // Route
   /** Short city/area name, e.g. "Marikina" */
@@ -145,6 +149,8 @@ export type PostServiceRecord = {
   completionNotes: string;
   issueReported: boolean;
   issueDetails: string;
+  /** Driver-submitted closing odometer in kilometres. */
+  odometerKm?: number | null;
   /** ISO timestamp */
   submittedAt: string;
 

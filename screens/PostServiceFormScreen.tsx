@@ -18,7 +18,7 @@ import { ADD_ON_PAYMENTS, PAYMENT_METHODS, toPaymentMethod } from "../seeders/pa
 import type { AddOnPayment, JobOrder, PaymentMethod, PostServiceRecord } from "../types/bms";
 import { formatPeso, getPaymentBreakdown } from "../utils/money";
 
-type FieldKey = "arrival" | "notes" | "issue";
+type FieldKey = "arrival" | "odometer" | "notes" | "issue";
 
 /**
  * Where this record stands with the server (spec bms/0022), shown at the top of the form.
@@ -88,6 +88,9 @@ export function PostServiceFormScreen({
   const [period, setPeriod] = useState<"AM" | "PM">(initialTime.period);
   const [addOnKeys, setAddOnKeys] = useState<string[]>(existingRecord?.addOnKeys ?? []);
   const [notes, setNotes] = useState(existingRecord?.completionNotes ?? "");
+  const [odometerInput, setOdometerInput] = useState(
+    existingRecord?.odometerKm == null ? "" : String(existingRecord.odometerKm),
+  );
   const [issueReported, setIssueReported] = useState(existingRecord?.issueReported ?? false);
   const [issueDetails, setIssueDetails] = useState(existingRecord?.issueDetails ?? "");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(
@@ -144,10 +147,19 @@ export function PostServiceFormScreen({
   const peso = (amount: number) => formatPeso(amount, { alwaysShowCents: true });
   const arrivalTime = toTime24(hour, minute, period);
   const timeTouched = hour !== "" || minute !== "";
+  const odometerText = odometerInput.trim();
+  const odometerKm = odometerText ? Number(odometerText) : null;
+  const requiresOdometer = Boolean(jobOrder.vehicleId?.trim());
+  const odometerValid = odometerKm === null
+    ? !requiresOdometer
+    : /^\d+(?:\.\d{1,2})?$/.test(odometerText) && Number.isFinite(odometerKm) && odometerKm >= 0 && odometerKm <= 9999999999.99;
 
   const errors = {
     serviceCompleted: !serviceCompleted ? "This field is required" : null,
     arrivalTime: !arrivalTime ? (timeTouched ? "Enter a valid time, e.g. 2:30 PM" : "This field is required") : null,
+    odometerKm: !odometerValid
+      ? requiresOdometer && !odometerText ? "Enter the closing odometer reading" : "Enter a valid odometer reading"
+      : null,
     issueDetails: issueReported && !issueDetails.trim() ? "Please describe the issue" : null,
     paymentMethod: !paymentMethod ? "This field is required" : null,
     addOnPayment: addOnKeys.length > 0 && !addOnPayment ? "Select how the add-ons were paid" : null,
@@ -177,6 +189,7 @@ export function PostServiceFormScreen({
         completionNotes: notes.trim(),
         issueReported,
         issueDetails: issueReported ? issueDetails.trim() : "",
+        odometerKm,
         submittedAt: new Date().toISOString(),
       });
     } finally {
@@ -252,6 +265,13 @@ export function PostServiceFormScreen({
             <Text style={[styles.noticeText, styles[`noticeText_${notice.tone}`]]}>{notice.text}</Text>
           </View>
         ) : null}
+        {jobOrder.postServiceReturned ? (
+          <View style={[styles.notice, styles.notice_warning]} accessibilityRole="alert">
+            <Text style={[styles.noticeText, styles.noticeText_warning]}>
+              Returned by Customer Service: {jobOrder.postServiceReturnReason || "Please correct this record."} Correct it and submit again.
+            </Text>
+          </View>
+        ) : null}
 
         {readOnly ? null : (
           <View style={styles.savedBanner}>
@@ -325,6 +345,25 @@ export function PostServiceFormScreen({
             </View>
           </View>
           {triedSubmit && errors.arrivalTime ? <Text style={styles.errorText}>{errors.arrivalTime}</Text> : null}
+        </View>
+
+        <View onLayout={(e) => (fieldY.current.odometer = e.nativeEvent.layout.y)}>
+          <FieldLabel required={requiresOdometer}>Closing odometer (km)</FieldLabel>
+          <TextInput
+            style={[styles.odometerInput, triedSubmit && errors.odometerKm && styles.inputError]}
+            value={odometerInput}
+            onChangeText={setOdometerInput}
+            placeholder="Enter the dashboard reading"
+            placeholderTextColor={COLORS.faint}
+            keyboardType="decimal-pad"
+            maxLength={16}
+            accessibilityLabel="Closing odometer in kilometres"
+            {...focusProps("odometer")}
+          />
+          <Text style={styles.hint}>
+            {requiresOdometer ? "Required for the assigned vehicle." : "Optional when no BMS fleet vehicle is assigned."}
+          </Text>
+          {triedSubmit && errors.odometerKm ? <Text style={styles.errorText}>{errors.odometerKm}</Text> : null}
         </View>
 
         {/* Add-ons */}
@@ -612,6 +651,16 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 110,
     padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.inputBackground,
+    fontSize: 16,
+    color: COLORS.text,
+  },
+  odometerInput: {
+    minHeight: 52,
+    paddingHorizontal: 14,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.border,

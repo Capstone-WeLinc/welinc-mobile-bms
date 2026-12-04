@@ -44,9 +44,10 @@ export class JobOrderRepository {
       `INSERT INTO job_orders
         (id, jobOrderNumber, bookingNumber, status, postServiceFormSubmitted, clientName, contactNumber,
          date, pickupTime, dispatchTime, driverId, driverName, helperIds, helperNames, garage, vehicle,
-         pickupArea, pickupAddress, deliveryArea, deliveryAddress, estimatedItems, itemDescription,
-         customerInstruction, insured, paymentMethod, charges, downPayment, postServiceLocked, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         vehicleId, pickupArea, pickupAddress, deliveryArea, deliveryAddress, estimatedItems, itemDescription,
+         customerInstruction, insured, paymentMethod, charges, downPayment, postServiceLocked, postServiceReturned,
+         postServiceReturnReason, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          jobOrderNumber = excluded.jobOrderNumber,
          bookingNumber = excluded.bookingNumber,
@@ -63,6 +64,7 @@ export class JobOrderRepository {
          helperNames = excluded.helperNames,
          garage = excluded.garage,
          vehicle = excluded.vehicle,
+         vehicleId = excluded.vehicleId,
          pickupArea = excluded.pickupArea,
          pickupAddress = excluded.pickupAddress,
          deliveryArea = excluded.deliveryArea,
@@ -75,6 +77,8 @@ export class JobOrderRepository {
          charges = excluded.charges,
          downPayment = excluded.downPayment,
          postServiceLocked = excluded.postServiceLocked,
+         postServiceReturned = excluded.postServiceReturned,
+         postServiceReturnReason = excluded.postServiceReturnReason,
          updatedAt = excluded.updatedAt`,
       jo.id,
       jo.jobOrderNumber,
@@ -92,6 +96,7 @@ export class JobOrderRepository {
       JSON.stringify(jo.helperNames),
       jo.garage,
       jo.vehicle,
+      jo.vehicleId ?? null,
       jo.pickupArea,
       jo.pickupAddress,
       jo.deliveryArea,
@@ -104,6 +109,8 @@ export class JobOrderRepository {
       JSON.stringify(jo.charges),
       jo.downPayment,
       jo.postServiceLocked ? 1 : 0,
+      jo.postServiceReturned ? 1 : 0,
+      jo.postServiceReturnReason ?? null,
       updatedAt,
     );
   }
@@ -116,6 +123,8 @@ function toJobOrder(row: JobOrderRow): JobOrder {
     bookingNumber: row.bookingNumber,
     status: row.status as BookingStatus,
     postServiceFormSubmitted: row.postServiceFormSubmitted === 1,
+    postServiceReturned: row.postServiceReturned === 1,
+    postServiceReturnReason: row.postServiceReturnReason ?? null,
     clientName: row.clientName,
     contactNumber: row.contactNumber,
     date: row.date,
@@ -127,6 +136,7 @@ function toJobOrder(row: JobOrderRow): JobOrder {
     helperNames: parseJson<string[]>(row.helperNames, []),
     garage: row.garage,
     vehicle: row.vehicle,
+    vehicleId: row.vehicleId,
     pickupArea: row.pickupArea,
     pickupAddress: row.pickupAddress,
     deliveryArea: row.deliveryArea,

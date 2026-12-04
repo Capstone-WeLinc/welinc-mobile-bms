@@ -37,13 +37,17 @@ export type SyncOptions = {
   isDriver: boolean;
 };
 
-type PostServiceStatus = { bookingUuid: string; submitted: boolean; finalized: boolean; version: string | null };
+type PostServiceStatus = {
+  bookingUuid: string; submitted: boolean; finalized: boolean; version: string | null;
+  returned?: boolean; returnReason?: string | null;
+};
 
 /** The record as completion answers it (the web's Post-Service view plus the driver's report). */
 type ServerPostService = {
   bookingUuid?: string; postServiceStatus?: string; status?: string; arrivalTime?: string | null;
   additionalMaterials?: string[]; completionNotes?: string | null; issueReported?: boolean; issueDetails?: string | null;
   reportedPaymentMethod?: string | null; reportedAddOnPayment?: string | null; version?: string | null;
+  reportedOdometerKm?: number | null;
   /** Spec bms/0039: whether the service was marked done (the status no longer says so). */
   serviceCompleted?: boolean;
 };
@@ -81,6 +85,7 @@ function toUploadBody(record: PostServiceRecord) {
     completionNotes: record.completionNotes,
     issueReported: record.issueReported,
     issueDetails: record.issueDetails,
+    odometerKm: record.odometerKm ?? null,
     submittedAt: record.submittedAt,
     baseVersion: record.baseVersion ?? null,
   };
@@ -112,6 +117,9 @@ function fromServer(current: ServerPostService, local: PostServiceRecord): PostS
     completionNotes: current.completionNotes ?? "",
     issueReported: current.issueReported === true,
     issueDetails: current.issueDetails ?? "",
+    odometerKm: typeof current.reportedOdometerKm === "number" && Number.isFinite(current.reportedOdometerKm)
+      ? current.reportedOdometerKm
+      : local.odometerKm ?? null,
   };
 }
 
@@ -122,6 +130,7 @@ function isJobOrder(value: unknown): value is JobOrder {
     typeof jo.id === "string" &&
     typeof jo.jobOrderNumber === "string" &&
     typeof jo.date === "string" &&
+    (jo.vehicleId === undefined || jo.vehicleId === null || typeof jo.vehicleId === "string") &&
     ["PENDING", "ONGOING", "COMPLETED"].includes(String(jo.status)) &&
     Array.isArray(jo.helperIds) &&
     Array.isArray(jo.charges)
@@ -129,7 +138,14 @@ function isJobOrder(value: unknown): value is JobOrder {
 }
 
 function isStatus(value: unknown): value is PostServiceStatus {
-  return !!value && typeof value === "object" && typeof (value as PostServiceStatus).bookingUuid === "string";
+  if (!value || typeof value !== "object") return false;
+  const status = value as Record<string, unknown>;
+  return typeof status.bookingUuid === "string" &&
+    typeof status.submitted === "boolean" &&
+    typeof status.finalized === "boolean" &&
+    (status.version === undefined || status.version === null || typeof status.version === "string") &&
+    (status.returned === undefined || typeof status.returned === "boolean") &&
+    (status.returnReason === undefined || status.returnReason === null || typeof status.returnReason === "string");
 }
 
 /**
@@ -243,12 +259,17 @@ class SyncService {
       if (statusResponse) {
         if (!Array.isArray(statusResponse.data?.items)) throw new Error("The server returned an invalid post-service list.");
         statuses = new Map(statusResponse.data.items.filter(isStatus).map((item) => [item.bookingUuid, item]));
+        for (const item of statuses.values()) {
+          if (item.returned) await records.markReturned(item.bookingUuid, item.version ?? null, item.returnReason ?? null);
+        }
       }
       jobOrders = jobOrderResponse.data.jobOrders.filter(isJobOrder).map((jo) => ({
         ...jo,
         downPayment: readDownPayment(jo),
         postServiceFormSubmitted: statuses.get(jo.id)?.submitted === true,
         postServiceLocked: statuses.get(jo.id)?.finalized === true,
+        postServiceReturned: statuses.get(jo.id)?.returned === true,
+        postServiceReturnReason: statuses.get(jo.id)?.returnReason ?? null,
       }));
     } catch (error) {
       if (isSessionExpired(error)) throw new SessionExpiredError();

@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "bms_mobile.db";
-export const DATABASE_VERSION = 7;
+export const DATABASE_VERSION = 8;
 
 // Row shapes as stored in SQLite. Booleans are 0/1 and arrays/objects are JSON text.
 // Repositories convert these to and from the app types in types/bms.ts.
@@ -10,6 +10,8 @@ export interface JobOrderRow {
   bookingNumber: string;
   status: string;
   postServiceFormSubmitted: number;
+  postServiceReturned: number;
+  postServiceReturnReason: string | null;
   clientName: string;
   contactNumber: string;
   date: string;
@@ -21,6 +23,7 @@ export interface JobOrderRow {
   helperNames: string;
   garage: string;
   vehicle: string;
+  vehicleId: string | null;
   pickupArea: string;
   pickupAddress: string;
   deliveryArea: string;
@@ -46,6 +49,7 @@ export interface PostServiceRecordRow {
   completionNotes: string;
   issueReported: number;
   issueDetails: string;
+  odometerKm: number | null;
   submittedAt: string;
   syncPending: number;
   syncBlocked: number;
@@ -107,6 +111,7 @@ export const POST_SERVICE_RECORDS_COLUMNS_SQL = `
     completionNotes TEXT NOT NULL DEFAULT '',
     issueReported INTEGER NOT NULL DEFAULT 0 CHECK (issueReported IN (0, 1)),
     issueDetails TEXT NOT NULL DEFAULT '',
+    odometerKm REAL CHECK (odometerKm IS NULL OR odometerKm >= 0),
     submittedAt TEXT NOT NULL,
     syncPending INTEGER NOT NULL DEFAULT 1 CHECK (syncPending IN (0, 1)),
     syncBlocked INTEGER NOT NULL DEFAULT 0 CHECK (syncBlocked IN (0, 1)),
@@ -125,6 +130,8 @@ export const CREATE_TABLES_SQL = `
     bookingNumber TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('PENDING', 'ONGOING', 'COMPLETED')),
     postServiceFormSubmitted INTEGER NOT NULL DEFAULT 0 CHECK (postServiceFormSubmitted IN (0, 1)),
+    postServiceReturned INTEGER NOT NULL DEFAULT 0 CHECK (postServiceReturned IN (0, 1)),
+    postServiceReturnReason TEXT,
     clientName TEXT NOT NULL,
     contactNumber TEXT NOT NULL DEFAULT '',
     date TEXT NOT NULL,
@@ -136,6 +143,7 @@ export const CREATE_TABLES_SQL = `
     helperNames TEXT NOT NULL DEFAULT '[]',
     garage TEXT NOT NULL DEFAULT '',
     vehicle TEXT NOT NULL DEFAULT '',
+    vehicleId TEXT,
     pickupArea TEXT NOT NULL DEFAULT '',
     pickupAddress TEXT NOT NULL DEFAULT '',
     deliveryArea TEXT NOT NULL DEFAULT '',
