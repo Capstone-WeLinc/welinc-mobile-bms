@@ -30,8 +30,8 @@ export class PostServiceRepository {
       await this.db.runAsync(
         `INSERT INTO post_service_records
           (jobOrderId, serviceCompleted, arrivalTime, addOnKeys, paymentMethod, addOnPayment,
-           completionNotes, issueReported, issueDetails, submittedAt, syncPending, syncBlocked, lastError, baseVersion)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, NULL, ?)
+           completionNotes, issueReported, issueDetails, odometerKm, submittedAt, syncPending, syncBlocked, lastError, baseVersion)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, NULL, ?)
          ON CONFLICT(jobOrderId) DO UPDATE SET
            serviceCompleted = excluded.serviceCompleted,
            arrivalTime = excluded.arrivalTime,
@@ -41,6 +41,7 @@ export class PostServiceRepository {
            completionNotes = excluded.completionNotes,
            issueReported = excluded.issueReported,
            issueDetails = excluded.issueDetails,
+           odometerKm = excluded.odometerKm,
            submittedAt = excluded.submittedAt,
            syncPending = 1,
            syncBlocked = 0,
@@ -89,6 +90,18 @@ export class PostServiceRepository {
     );
   }
 
+  /** The office returned this accepted record; retain it locally so the Driver can correct and resubmit. */
+  async markReturned(jobOrderId: string, version: string | null, reason: string | null): Promise<void> {
+    await this.db.runAsync(
+      `UPDATE post_service_records
+       SET syncPending = 0, syncBlocked = 0, lastError = ?, baseVersion = COALESCE(?, baseVersion)
+       WHERE jobOrderId = ? AND syncPending = 0`,
+      `Returned by Customer Service: ${reason || "Please correct this record."} Correct it and submit again.`,
+      version,
+      jobOrderId,
+    );
+  }
+
   /**
    * The office changed the record after this copy (409 POST_SERVICE_CHANGED): replace it with the
    * office's version, no longer queued, and keep the message for the form.
@@ -97,7 +110,7 @@ export class PostServiceRepository {
     await this.db.runAsync(
       `UPDATE post_service_records SET
          serviceCompleted = ?, arrivalTime = ?, addOnKeys = ?, paymentMethod = ?, addOnPayment = ?,
-         completionNotes = ?, issueReported = ?, issueDetails = ?, submittedAt = ?,
+         completionNotes = ?, issueReported = ?, issueDetails = ?, odometerKm = ?, submittedAt = ?,
          syncPending = 0, syncBlocked = 0, lastError = ?, baseVersion = ?
        WHERE jobOrderId = ? AND submittedAt = ?`,
       ...recordValues(record).slice(1),
@@ -121,6 +134,7 @@ function recordValues(record: PostServiceRecord): Array<string | number | null> 
     record.completionNotes,
     record.issueReported ? 1 : 0,
     record.issueDetails,
+    record.odometerKm ?? null,
     record.submittedAt,
   ];
 }
@@ -136,6 +150,7 @@ function toRecord(row: PostServiceRecordRow): PostServiceRecord {
     completionNotes: row.completionNotes,
     issueReported: row.issueReported === 1,
     issueDetails: row.issueDetails,
+    odometerKm: row.odometerKm ?? null,
     submittedAt: row.submittedAt,
     syncPending: row.syncPending === 1,
     syncBlocked: row.syncBlocked === 1,

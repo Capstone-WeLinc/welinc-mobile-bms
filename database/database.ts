@@ -57,7 +57,25 @@ const MIGRATIONS: Record<number, (db: SQLite.SQLiteDatabase) => Promise<void>> =
   5: migrateToVersion5,
   6: migrateToVersion6,
   7: migrateToVersion7,
+  8: migrateToVersion8,
 };
+
+async function migrateToVersion8(db: SQLite.SQLiteDatabase): Promise<void> {
+  const jobOrderColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(job_orders)");
+  if (!jobOrderColumns.some((column) => column.name === "vehicleId")) {
+    await db.execAsync("ALTER TABLE job_orders ADD COLUMN vehicleId TEXT");
+  }
+  const postServiceColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(post_service_records)");
+  if (!postServiceColumns.some((column) => column.name === "odometerKm")) {
+    await db.execAsync("ALTER TABLE post_service_records ADD COLUMN odometerKm REAL CHECK (odometerKm IS NULL OR odometerKm >= 0)");
+  }
+  if (!jobOrderColumns.some((column) => column.name === "postServiceReturned")) {
+    await db.execAsync("ALTER TABLE job_orders ADD COLUMN postServiceReturned INTEGER NOT NULL DEFAULT 0 CHECK (postServiceReturned IN (0, 1))");
+  }
+  if (!jobOrderColumns.some((column) => column.name === "postServiceReturnReason")) {
+    await db.execAsync("ALTER TABLE job_orders ADD COLUMN postServiceReturnReason TEXT");
+  }
+}
 
 async function migrateToVersion7(db: SQLite.SQLiteDatabase): Promise<void> {
   const columns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(leave_requests)");
