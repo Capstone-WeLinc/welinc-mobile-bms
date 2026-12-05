@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -9,6 +9,7 @@ import { MobilePageHeader } from "../components/MobilePageHeader";
 import { PhoneField } from "../components/PhoneField";
 import { COLORS } from "../constants/colors";
 import { useKeyboardAwareScroll } from "../hooks/useKeyboardAwareScroll";
+import { fetchCrewProfile, saveEmergencyContact, submitLicenseRenewal, type CrewProfile } from "../services/CrewProfileService";
 import { useCurrentUser, useUserStore } from "../stores/userStore";
 import type { ProfileField, TeamMember } from "../types/bms";
 import { PASSWORD_RULES, meetsPasswordRules } from "../utils/passwordRules";
@@ -74,6 +75,36 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
   const [confirm, setConfirm] = useState<"logOut" | "delete" | null>(null);
   const [deletionMessage, setDeletionMessage] = useState<Message>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [crewProfile, setCrewProfile] = useState<CrewProfile | null>(null);
+  const [crewProfileOwnerId, setCrewProfileOwnerId] = useState<string | null>(null);
+  const [crewProfileLoading, setCrewProfileLoading] = useState(true);
+  const [crewProfileError, setCrewProfileError] = useState<string | null>(null);
+  const [crewProfileStale, setCrewProfileStale] = useState(false);
+
+  const loadCrewProfile = useCallback(async () => {
+    setCrewProfileLoading(true);
+    setCrewProfileError(null);
+    try {
+      const result = await fetchCrewProfile(user.id, user.role);
+      if (useUserStore.getState().user?.id !== user.id) return;
+      setCrewProfile(result.profile);
+      setCrewProfileOwnerId(user.id);
+      setCrewProfileStale(result.stale);
+      setCrewProfileError(result.warning ?? null);
+    } catch (error) {
+      if (useUserStore.getState().user?.id !== user.id) return;
+      setCrewProfileError(error instanceof Error ? error.message : "Unable to load your crew profile.");
+    } finally {
+      if (useUserStore.getState().user?.id === user.id) setCrewProfileLoading(false);
+    }
+  }, [user.id, user.role]);
+
+  useEffect(() => {
+    setCrewProfile(null);
+    setCrewProfileOwnerId(null);
+    setCrewProfileStale(false);
+    void loadCrewProfile();
+  }, [loadCrewProfile]);
 
   // ----- Opened from a notification -----
   const [highlight, setHighlight] = useState<ProfileField | null>(focusField);
@@ -87,6 +118,8 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
   };
 
   useEffect(() => {
+    setHighlight(focusField);
+    scrolledToFocus.current = false;
     if (!focusField) return;
     const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
     return () => clearTimeout(timer);
@@ -163,6 +196,121 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
     }
   };
 
+  // ----- Crew emergency contact -----
+  const [emergencyEditing, setEmergencyEditing] = useState(false);
+  const [emergencyName, setEmergencyName] = useState("");
+  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [emergencyTried, setEmergencyTried] = useState(false);
+  const [emergencyMessage, setEmergencyMessage] = useState<Message>(null);
+  const [emergencySaving, setEmergencySaving] = useState(false);
+  const emergencyNameError = !emergencyName.trim() ? "This field is required" : emergencyName.trim().length > 160 ? "Use 160 characters or fewer" : null;
+  const emergencyPhoneError = !emergencyPhone ? "This field is required" : !isValidPhLocal(emergencyPhone) ? INVALID_PHONE : null;
+
+  const startEmergencyEdit = () => {
+    setEmergencyName(crewProfile?.emergencyName ?? "");
+    setEmergencyPhone(phLocalDigits(crewProfile?.emergencyContact));
+    setEmergencyTried(false);
+    setEmergencyMessage(null);
+    setEmergencyEditing(true);
+  };
+
+  const cancelEmergencyEdit = () => {
+    setEmergencyName(crewProfile?.emergencyName ?? "");
+    setEmergencyPhone(phLocalDigits(crewProfile?.emergencyContact));
+    setEmergencyTried(false);
+    setEmergencyMessage(null);
+    setEmergencyEditing(false);
+  };
+
+  const saveEmergency = async () => {
+    setEmergencyTried(true);
+    if (emergencyNameError || emergencyPhoneError) return;
+    setEmergencySaving(true);
+    try {
+      const savedCrewProfile = await saveEmergencyContact(user.id, user.role, emergencyName.trim(), `+63${emergencyPhone}`);
+      if (useUserStore.getState().user?.id !== user.id) return;
+      setCrewProfile(savedCrewProfile);
+      setCrewProfileOwnerId(user.id);
+      setEmergencyEditing(false);
+      setEmergencyTried(false);
+      setEmergencyMessage({ type: "success", text: "Emergency contact saved." });
+    } catch (error) {
+      if (useUserStore.getState().user?.id !== user.id) return;
+      setEmergencyMessage({ type: "error", text: error instanceof Error ? error.message : "Unable to save your emergency contact." });
+    } finally {
+      if (useUserStore.getState().user?.id === user.id) setEmergencySaving(false);
+    }
+  };
+
+  // ----- Driver license renewal -----
+  const [renewalFormOpen, setRenewalFormOpen] = useState(false);
+  const [newLicenseExpiry, setNewLicenseExpiry] = useState("");
+  const [renewalTried, setRenewalTried] = useState(false);
+  const [renewalMessage, setRenewalMessage] = useState<Message>(null);
+  const [renewalSaving, setRenewalSaving] = useState(false);
+  const accountId = useRef(user.id);
+  const ownCrewProfile = crewProfileOwnerId === user.id ? crewProfile : null;
+  useEffect(() => {
+    if (accountId.current === user.id) return;
+    accountId.current = user.id;
+    setCrewProfile(null);
+    setCrewProfileStale(false);
+    setCrewProfileError(null);
+    setEmergencyEditing(false);
+    setEmergencyName("");
+    setEmergencyPhone("");
+    setEmergencyTried(false);
+    setEmergencyMessage(null);
+    setEmergencySaving(false);
+    setRenewalFormOpen(false);
+    setNewLicenseExpiry("");
+    setRenewalTried(false);
+    setRenewalMessage(null);
+    setRenewalSaving(false);
+    setEditing(false);
+    setProfile(profileFormFrom(user));
+    setProfileTried(false);
+    setProfileMessage(null);
+    setProfileSaving(false);
+    setPasswords(EMPTY_PASSWORDS);
+    setPasswordTried(false);
+    setPasswordMessage(null);
+    setPasswordSaving(false);
+    setConfirm(null);
+  }, [user, user.id]);
+  const expiryToday = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+  const parsedNewExpiry = new Date(`${newLicenseExpiry}T00:00:00.000Z`);
+  const validNewExpiry = /^\d{4}-\d{2}-\d{2}$/.test(newLicenseExpiry) &&
+    Number.isFinite(parsedNewExpiry.getTime()) &&
+    parsedNewExpiry.toISOString().slice(0, 10) === newLicenseExpiry &&
+    newLicenseExpiry > expiryToday;
+  const renewalError = !newLicenseExpiry
+    ? "This field is required"
+    : !validNewExpiry
+      ? "Enter a valid future date as YYYY-MM-DD"
+      : null;
+
+  const sendRenewal = async () => {
+    setRenewalTried(true);
+    if (renewalError) return;
+    setRenewalSaving(true);
+    try {
+      const updatedProfile = await submitLicenseRenewal(user.id, newLicenseExpiry);
+      if (useUserStore.getState().user?.id !== user.id) return;
+      setCrewProfile(updatedProfile);
+      setCrewProfileOwnerId(user.id);
+      setRenewalFormOpen(false);
+      setNewLicenseExpiry("");
+      setRenewalTried(false);
+      setRenewalMessage({ type: "success", text: "Renewal submitted to Admin for approval." });
+    } catch (error) {
+      if (useUserStore.getState().user?.id !== user.id) return;
+      setRenewalMessage({ type: "error", text: error instanceof Error ? error.message : "Unable to submit your license renewal." });
+    } finally {
+      if (useUserStore.getState().user?.id === user.id) setRenewalSaving(false);
+    }
+  };
+
   // ----- Password -----
   const [passwords, setPasswords] = useState(EMPTY_PASSWORDS);
   const [passwordTried, setPasswordTried] = useState(false);
@@ -225,9 +373,8 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await refreshProfile();
-    } catch (error) {
-      logHandled("[Profile] Refresh failed; showing saved data", error);
+      const results = await Promise.allSettled([refreshProfile(), loadCrewProfile()]);
+      if (results[0].status === "rejected") logHandled("[Profile] Refresh failed; showing saved data", results[0].reason);
     } finally {
       setRefreshing(false);
     }
@@ -284,7 +431,7 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
           <View
             style={[styles.card, detailsHighlighted && styles.cardHighlighted]}
             onLayout={(e) => {
-              if (focusField && focusField !== "password") scrollToCard(e.nativeEvent.layout.y);
+              if (focusField === "name" || focusField === "email" || focusField === "contact") scrollToCard(e.nativeEvent.layout.y);
             }}
           >
             <Text style={styles.cardTitle}>Personal Details</Text>
@@ -360,6 +507,119 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
               </View>
             )}
           </View>
+
+          {/* Crew emergency contact: editable by the signed-in driver or helper. */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Emergency Contact</Text>
+            {crewProfileLoading && !ownCrewProfile ? <Text style={styles.infoValueEmpty}>Loading crew profile...</Text> : null}
+            {crewProfileError && !ownCrewProfile ? (
+              <>
+                <StatusMessage message={{ type: "error", text: crewProfileError }} />
+                <TouchableOpacity style={styles.primaryButton} onPress={() => void loadCrewProfile()} accessibilityRole="button">
+                  <Text style={styles.primaryButtonText}>Retry</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+            {ownCrewProfile ? (
+              <>
+                {crewProfileStale ? <StatusMessage message={{ type: "error", text: `Showing saved crew details. ${crewProfileError ?? "Refresh when you are back online."}` }} /> : null}
+                <FormField
+                  label="Contact name"
+                  required
+                  value={emergencyEditing ? emergencyName : ownCrewProfile.emergencyName}
+                  onChangeText={setEmergencyName}
+                  readOnly={!emergencyEditing}
+                  autoCapitalize="words"
+                  maxLength={160}
+                  error={emergencyTried ? emergencyNameError : null}
+                  {...fieldFocus}
+                />
+                <PhoneField
+                  label="Contact mobile number"
+                  required
+                  digits={emergencyEditing ? emergencyPhone : phLocalDigits(ownCrewProfile.emergencyContact)}
+                  onChangeDigits={setEmergencyPhone}
+                  readOnly={!emergencyEditing}
+                  error={emergencyTried ? emergencyPhoneError : null}
+                  {...fieldFocus}
+                />
+                <StatusMessage message={emergencyMessage} />
+                {emergencyEditing ? (
+                  <View style={styles.buttonRow}>
+                    <TouchableOpacity style={[styles.secondaryButton, emergencySaving && styles.buttonDisabled]} onPress={cancelEmergencyEdit} disabled={emergencySaving}>
+                      <Text style={styles.secondaryButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.primaryButton, emergencySaving && styles.buttonDisabled]} onPress={() => void saveEmergency()} disabled={emergencySaving}>
+                      <Text style={styles.primaryButtonText}>{emergencySaving ? "Saving..." : "Save Contact"}</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.buttonRow}>
+                    <TouchableOpacity style={styles.primaryButton} onPress={startEmergencyEdit} accessibilityRole="button">
+                      <Text style={styles.primaryButtonText}>Edit Emergency Contact</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
+            ) : null}
+          </View>
+
+          {/* Only drivers can see their license and submit a renewal date for Admin approval. */}
+          {user.role === "driver" ? (
+            <View
+              style={[styles.card, highlight === "license" && styles.cardHighlighted]}
+              onLayout={(e) => {
+                if (focusField === "license") scrollToCard(e.nativeEvent.layout.y);
+              }}
+            >
+              <Text style={styles.cardTitle}>Driver License</Text>
+              {crewProfileLoading && !ownCrewProfile ? <Text style={styles.infoValueEmpty}>Loading license details...</Text> : null}
+              {crewProfileError && !ownCrewProfile ? <StatusMessage message={{ type: "error", text: crewProfileError }} /> : null}
+              {ownCrewProfile?.license ? (
+                <>
+                  <FormField label="License number" value={ownCrewProfile.license.number ?? "Not on record"} readOnly />
+                  <FormField label="License type" value={ownCrewProfile.license.type} readOnly />
+                  <FormField label="Expiry date" value={ownCrewProfile.license.expiry ?? "Not on record"} readOnly />
+                  {ownCrewProfile.renewalRequest?.status === "Requested" ? (
+                    <StatusMessage message={{ type: "success", text: `Renewal request submitted for ${ownCrewProfile.renewalRequest.proposedExpiry ?? "review"}. Waiting for Admin approval.` }} />
+                  ) : null}
+                  {ownCrewProfile.renewalRequest?.status === "Rejected" ? (
+                    <StatusMessage message={{ type: "error", text: `Renewal rejected: ${ownCrewProfile.renewalRequest.decisionReason ?? "Please review and resubmit."}` }} />
+                  ) : null}
+                  {ownCrewProfile.renewalRequest?.status === "Approved" ? (
+                    <StatusMessage message={{ type: "success", text: "Your latest license renewal was approved." }} />
+                  ) : null}
+                  <StatusMessage message={renewalMessage} />
+                  {renewalFormOpen ? (
+                    <>
+                      <FormField
+                        label="New license expiry date"
+                        required
+                        value={newLicenseExpiry}
+                        onChangeText={(value) => { setNewLicenseExpiry(value); setRenewalMessage(null); }}
+                        placeholder="YYYY-MM-DD"
+                        autoCapitalize="none"
+                        error={renewalTried ? renewalError : null}
+                        {...fieldFocus}
+                      />
+                      <View style={styles.buttonRow}>
+                        <TouchableOpacity style={[styles.secondaryButton, renewalSaving && styles.buttonDisabled]} onPress={() => { setRenewalFormOpen(false); setRenewalTried(false); }} disabled={renewalSaving}>
+                          <Text style={styles.secondaryButtonText}>Cancel</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.primaryButton, renewalSaving && styles.buttonDisabled]} onPress={() => void sendRenewal()} disabled={renewalSaving}>
+                          <Text style={styles.primaryButtonText}>{renewalSaving ? "Submitting..." : "Submit for Approval"}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </>
+                  ) : ownCrewProfile.renewalRequest?.status !== "Requested" ? (
+                    <TouchableOpacity style={styles.primaryButton} onPress={() => { setNewLicenseExpiry(""); setRenewalMessage(null); setRenewalFormOpen(true); }} accessibilityRole="button">
+                      <Text style={styles.primaryButtonText}>Renewed</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* Password */}
           <View

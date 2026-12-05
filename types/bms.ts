@@ -171,7 +171,7 @@ export type NotificationType = "ASSIGNMENT" | "SCHEDULE_CHANGE" | "REMINDER" | "
 export type NotificationTextPart = { text: string; bold?: boolean };
 
 /** The part of the profile an account notification is about. */
-export type ProfileField = "name" | "email" | "contact" | "password";
+export type ProfileField = "name" | "email" | "contact" | "password" | "license";
 
 export type AppNotification = {
   id: string;
