@@ -19,6 +19,32 @@ import { logHandled } from "../utils/log";
 
 const DEFAULT_API_BASE_URL = "http://localhost:3000";
 
+function getExpoDevelopmentApiBaseUrl(): string | null {
+  if (!__DEV__ || Platform.OS === "web") return null;
+
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (!hostUri) return null;
+
+  try {
+    const uri = hostUri.includes("://") ? hostUri : `http://${hostUri}`;
+    const host = new URL(uri).hostname;
+    if (isLocalNetworkHost(host)) return `http://${host}:3000`;
+  } catch {
+    // Expo may not provide a parseable host when running outside its development server.
+  }
+
+  return null;
+}
+
+function isLoopbackApiBaseUrl(value: string): boolean {
+  try {
+    const hostname = new URL(value).hostname;
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 function isLocalNetworkHost(host: string): boolean {
   if (host === "localhost" || host.endsWith(".local")) return true;
   const octets = host.split(".").map(Number);
@@ -32,20 +58,16 @@ function isLocalNetworkHost(host: string): boolean {
  * the laptop's current Wi-Fi address without a hand-edited IP in .env. */
 function resolveApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "");
-  if (configured) return configured;
+  const expoDevelopmentApiBaseUrl = getExpoDevelopmentApiBaseUrl();
 
-  if (__DEV__ && Platform.OS !== "web") {
-    const hostUri = Constants.expoConfig?.hostUri;
-    if (hostUri) {
-      try {
-        const uri = hostUri.includes("://") ? hostUri : `http://${hostUri}`;
-        const host = new URL(uri).hostname;
-        if (isLocalNetworkHost(host)) return `http://${host}:3000`;
-      } catch {
-        // Use the normal local fallback if Expo did not provide a parseable host.
-      }
+  if (configured) {
+    if (expoDevelopmentApiBaseUrl && isLoopbackApiBaseUrl(configured)) {
+      return expoDevelopmentApiBaseUrl;
     }
+    return configured;
   }
+
+  if (expoDevelopmentApiBaseUrl) return expoDevelopmentApiBaseUrl;
 
   return DEFAULT_API_BASE_URL;
 }

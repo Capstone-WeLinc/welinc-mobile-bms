@@ -3,15 +3,15 @@ import { formatTime12h, fromDateKey } from "../utils/dates";
 import { authService } from "./AuthService";
 
 /**
- * The signed-in driver's or helper's BMS notifications (spec bms/0023): `GET /bms/notifications`,
- * the same list the web bell reads, so read state matches. Dispatch creates them when a trip is
+ * The signed-in driver's or helper's BMS notifications (spec bms/0023): `GET /bms/notifications/mine`,
+ * restricted to notices addressed to this account. Dispatch creates them when a trip is
  * assigned, rescheduled, reassigned or cancelled. The app writes each message in its own wording,
  * from the notice kind and the job order on the phone. No notice names who made the change.
  */
 
-const LIST_PATH = "/bms/notifications";
+const LIST_PATH = "/bms/notifications/mine";
 
-/** One item of `GET /bms/notifications` (only the fields the app reads). */
+/** One item of `GET /bms/notifications/mine` (only the fields the app reads). */
 type BmsNotice = {
   id: string; kind: string; title: string; message: string; createdAt: string; read: boolean;
   bookingUuid?: string | null; bookingNo?: string | null;
@@ -46,12 +46,22 @@ const t = (text: string): NotificationTextPart => ({ text });
 /** What the app shows for one server notice, or null for a notice the app doesn't show. */
 function present(
   notice: BmsNotice, jobOrder: JobOrder | undefined,
-): { type: NotificationType; message: NotificationTextPart[]; opens: boolean } | null {
+): { type: NotificationType; message: NotificationTextPart[]; opens: boolean; profileField?: "license" } | null {
   const bookingNo = jobOrder?.bookingNumber || notice.bookingNo || "";
   const booking = bookingNo ? b(`Booking #${bookingNo}`) : null;
   const asServerSends = { type: "ASSIGNMENT" as const, message: [b(notice.title), t(` ${notice.message}`)], opens: true };
 
   switch (notice.kind) {
+    case "driver.license_expiring":
+    case "driver.license_expired":
+    case "driver.license_renewal.approved":
+    case "driver.license_renewal.rejected":
+      return {
+        type: "REMINDER",
+        message: [b(notice.title), t(` ${notice.message}`)],
+        opens: false,
+        profileField: "license",
+      };
     case "crew.assigned": {
       const helper = /helper/i.test(notice.title);
       const job = jobOrder ? b(`Job Order #${jobOrder.jobOrderNumber}`) : booking;
@@ -110,6 +120,7 @@ export function toBmsNotifications(user: TeamMember, items: unknown[], jobOrders
       read: item.read === true,
     };
     if (shown.opens && jobOrder) notification.jobOrderId = jobOrder.id;
+    if (shown.profileField) notification.profileField = shown.profileField;
     list.push(notification);
   }
   return list;
