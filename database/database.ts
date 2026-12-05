@@ -28,6 +28,8 @@ async function execSqlStatements(db: SQLite.SQLiteDatabase, sql: string): Promis
 export async function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (!databasePromise) {
     databasePromise = openDatabase().then(async (database) => {
+      // Spec bms/0061: sync writes on its own connection; wait for it instead of failing with "database is locked".
+      await database.execAsync("PRAGMA busy_timeout = 5000");
       await database.execAsync("PRAGMA journal_mode = WAL");
       await database.execAsync("PRAGMA foreign_keys = ON");
       await createTables(database);
