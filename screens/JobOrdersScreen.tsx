@@ -8,6 +8,7 @@ import { COLORS } from "../constants/colors";
 import { useJobOrdersStore, useMyJobOrders } from "../stores/jobOrdersStore";
 import { emptyFilterMessage, filterJobOrders, type DateFilter, type StatusFilter } from "../utils/jobOrderFilters";
 import { JobOrderDetailsScreen } from "./JobOrderDetailsScreen";
+import { PreTripInspectionScreen } from "./PreTripInspectionScreen";
 
 interface JobOrdersScreenProps {
   /** Open this job order's details right away (e.g. when coming from Home). */
@@ -16,9 +17,10 @@ interface JobOrdersScreenProps {
   fromNotification?: boolean;
   onBackToNotifications?: () => void;
   onLoadingChange?: (loading: boolean) => void;
+  isDriver: boolean;
 }
 
-export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, onBackToNotifications, onLoadingChange }: JobOrdersScreenProps) {
+export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, onBackToNotifications, onLoadingChange, isDriver }: JobOrdersScreenProps) {
   const jobOrders = useMyJobOrders();
   const refreshJobOrders = useJobOrdersStore((s) => s.refresh);
   const [status, setStatus] = useState<StatusFilter>("ALL");
@@ -29,6 +31,7 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
     fromNotification ? (initialJobOrderId ?? null) : null,
   );
   const [refreshing, setRefreshing] = useState(false);
+  const [inspectionJobOrderId, setInspectionJobOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedId(initialJobOrderId ?? null);
@@ -49,11 +52,15 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
   useEffect(() => {
     if (!selectedId) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (inspectionJobOrderId) {
+        setInspectionJobOrderId(null);
+        return true;
+      }
       closeDetails();
       return true;
     });
     return () => sub.remove();
-  }, [selectedId, closeDetails]);
+  }, [selectedId, inspectionJobOrderId, closeDetails]);
 
   const visible = useMemo(() => filterJobOrders(jobOrders, status, date), [jobOrders, status, date]);
 
@@ -70,11 +77,15 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
 
   const selected = selectedId ? jobOrders.find((jo) => jo.id === selectedId) : undefined;
   if (selected) {
+    if (inspectionJobOrderId === selected.id) {
+      return <PreTripInspectionScreen jobOrder={selected} onBack={() => setInspectionJobOrderId(null)} />;
+    }
     return (
       <JobOrderDetailsScreen
         jobOrder={selected}
         onBack={closeDetails}
         backLabel={returnsToNotifications ? "Back to notifications" : undefined}
+        onPreTripInspection={isDriver ? () => setInspectionJobOrderId(selected.id) : undefined}
       />
     );
   }

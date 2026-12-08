@@ -271,6 +271,7 @@ export default function App() {
               key={navKey}
               initialJobOrderId={openJobOrderId}
               fromNotification={fromNotification}
+              isDriver={isDriver}
               onBackToNotifications={() => goToTab("notifications")}
             />
           ) : activeTab === "forms" && isDriver ? (
