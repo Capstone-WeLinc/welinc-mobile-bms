@@ -45,11 +45,12 @@ function Row({ children }: { children: ReactNode }) {
 interface JobOrderDetailsScreenProps {
   jobOrder: JobOrder;
   onBack: () => void;
+  onPreTripInspection?: () => void;
   /** Screen reader label of the back button */
   backLabel?: string;
 }
 
-export function JobOrderDetailsScreen({ jobOrder: jo, onBack, backLabel = "Back to job orders" }: JobOrderDetailsScreenProps) {
+export function JobOrderDetailsScreen({ jobOrder: jo, onBack, onPreTripInspection, backLabel = "Back to job orders" }: JobOrderDetailsScreenProps) {
   const total = jo.charges.reduce((sum, line) => sum + line.amount, 0);
   const callClient = () => void Linking.openURL(`tel:${jo.contactNumber.replace(/\s/g, "")}`);
 
@@ -164,6 +165,15 @@ export function JobOrderDetailsScreen({ jobOrder: jo, onBack, backLabel = "Back 
             <Text style={styles.totalValue}>{formatPeso(total)}</Text>
           </View>
         </Section>
+
+        {onPreTripInspection && jo.vehicleId && jo.status !== "COMPLETED" ? (
+          <Section title="Trip readiness">
+            <Text style={styles.tripReadinessText}>Inspect the assigned vehicle before starting the trip.</Text>
+            <TouchableOpacity style={styles.preTripButton} onPress={onPreTripInspection} accessibilityRole="button">
+              <Text style={styles.preTripButtonText}>Pre-trip Inspection</Text>
+            </TouchableOpacity>
+          </Section>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -208,6 +218,9 @@ const styles = StyleSheet.create({
   sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   sectionTitleBar: { width: 4, height: 20, borderRadius: 2, backgroundColor: COLORS.gold },
   sectionTitle: { fontSize: 16, fontWeight: "800", color: COLORS.navy, textTransform: "uppercase", letterSpacing: 1 },
+  tripReadinessText: { color: COLORS.text, fontSize: 14, lineHeight: 20 },
+  preTripButton: { backgroundColor: COLORS.navy, borderRadius: 9, alignItems: "center", paddingVertical: 13, paddingHorizontal: 16 },
+  preTripButtonText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   row: { flexDirection: "row", gap: 12 },
   field: { flex: 1 },
   fieldRight: { alignItems: "flex-end" },
