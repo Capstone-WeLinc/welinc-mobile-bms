@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { COLORS } from "../constants/colors";
 import type { JobOrder } from "../types/bms";
@@ -15,6 +16,7 @@ function answersByCode(answers: PreTripAnswer[]): Record<string, PreTripAnswer> 
 }
 
 export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
+  const insets = useSafeAreaInsets();
   const [checklist, setChecklist] = useState<PreTripChecklist | null>(null);
   const [answers, setAnswers] = useState<Record<string, PreTripAnswer>>({});
   const [attested, setAttested] = useState(false);
@@ -130,7 +132,7 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to job order details" style={styles.back}>
           <Text style={styles.backText}>‹</Text>
         </TouchableOpacity>
@@ -266,7 +268,7 @@ function AnswerButton({ label, selected, danger = false, onPress }: { label: str
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
-  header: { flexDirection: "row", alignItems: "center", gap: 12, padding: 18, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   back: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: COLORS.border, alignItems: "center", justifyContent: "center" },
   backText: { color: COLORS.navy, fontSize: 28, lineHeight: 30, marginTop: -4 },
   headerCopy: { flex: 1 },

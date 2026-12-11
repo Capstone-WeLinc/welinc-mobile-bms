@@ -9,7 +9,7 @@ export const STATUS_LABELS: Record<BookingStatus, string> = {
 };
 
 const STATUS_STYLES: Record<BookingStatus, { color: string; background: string; border: string }> = {
-  PENDING: { color: "#b45309", background: "#fff7e6", border: "#f5c46b" },
+  PENDING: { color: "#475569", background: "#eef2f7", border: "#cbd5e1" },
   ONGOING: { color: "#1d6fd8", background: "#e8f2ff", border: "#7db3f5" },
   COMPLETED: { color: "#15803d", background: "#eaf8ef", border: "#86d19f" },
 };

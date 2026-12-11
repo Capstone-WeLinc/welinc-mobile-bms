@@ -229,6 +229,7 @@ export function AvailabilityScreen() {
         <MobilePageHeader
           title="Set Availability"
           subtitle="Choose the days and times you're available for assignments."
+          horizontalBleed={18}
         />
 
         {/* Weekly availability */}
@@ -427,8 +428,8 @@ export function AvailabilityScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, backgroundColor: "#ffffff" },
-  content: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36 },
+  scroll: { flex: 1, backgroundColor: COLORS.page },
+  content: { paddingHorizontal: 18, paddingTop: 0, paddingBottom: 36 },
 
   card: {
     marginTop: 20,
@@ -438,8 +439,8 @@ const styles = StyleSheet.create({
     padding: 16,
     backgroundColor: "#ffffff",
   },
-  cardTitle: { fontSize: 19, fontWeight: "800", color: COLORS.navy },
-  cardSubtitle: { fontSize: 15, lineHeight: 21, color: COLORS.muted, marginTop: 4, marginBottom: 14 },
+  cardTitle: { fontSize: 19, fontWeight: "800", color: COLORS.text },
+  cardSubtitle: { fontSize: 15, lineHeight: 21, color: COLORS.text, marginTop: 4, marginBottom: 14 },
 
   dayGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
   dayOption: {
@@ -495,7 +496,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: "700",
-    color: COLORS.muted,
+    color: COLORS.text,
     letterSpacing: 0.6,
     textTransform: "uppercase",
     marginBottom: 6,
@@ -546,7 +547,7 @@ const styles = StyleSheet.create({
   submitButton: { flex: 0 },
 
   successText: { color: COLORS.success, fontSize: 15, fontWeight: "700", marginTop: 12 },
-  noticeText: { color: COLORS.muted, fontSize: 15, fontWeight: "600", marginTop: 12 },
+  noticeText: { color: COLORS.text, fontSize: 15, fontWeight: "600", marginTop: 12 },
   errorText: { color: COLORS.danger, fontSize: 15, fontWeight: "700", marginTop: 12 },
 
   leaveRequestList: { gap: 12 },
@@ -560,7 +561,7 @@ const styles = StyleSheet.create({
   leaveRequestHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   leaveRequestTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: COLORS.navy },
   leaveStatus: { overflow: "hidden", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12, fontWeight: "800" },
-  leaveStatusPending: { color: "#8a5a00", backgroundColor: "#fff2cc" },
+  leaveStatusPending: { color: "#1d6fd8", backgroundColor: "#e8f2ff" },
   leaveStatusApproved: { color: COLORS.success, backgroundColor: "#e8f5e9" },
   leaveStatusRejected: { color: COLORS.danger, backgroundColor: "#fdecea" },
   leaveStatusOffline: { color: COLORS.muted, backgroundColor: COLORS.navySoft },

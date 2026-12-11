@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ChevronIcon } from "../components/BmsIcons";
 import { StatusPill } from "../components/StatusPill";
@@ -51,13 +52,14 @@ interface JobOrderDetailsScreenProps {
 }
 
 export function JobOrderDetailsScreen({ jobOrder: jo, onBack, onPreTripInspection, backLabel = "Back to job orders" }: JobOrderDetailsScreenProps) {
+  const insets = useSafeAreaInsets();
   const total = jo.charges.reduce((sum, line) => sum + line.amount, 0);
   const callClient = () => void Linking.openURL(`tel:${jo.contactNumber.replace(/\s/g, "")}`);
 
   return (
     <View style={styles.container}>
       {/* Fixed header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={onBack}
@@ -180,17 +182,16 @@ export function JobOrderDetailsScreen({ jobOrder: jo, onBack, onPreTripInspectio
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#ffffff" },
+  container: { flex: 1, backgroundColor: COLORS.page },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 18,
-    paddingTop: 16,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-    backgroundColor: "#ffffff",
+    backgroundColor: COLORS.page,
   },
   backButton: {
     width: 30,
@@ -202,8 +203,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerText: { flex: 1 },
-  title: { fontSize: 22, fontWeight: "800", color: COLORS.navy },
-  jobOrderNumber: { fontSize: 16, fontWeight: "800", color: COLORS.gold, marginTop: 2 },
+  title: { fontSize: 22, fontWeight: "800", color: COLORS.text },
+  jobOrderNumber: { fontSize: 16, fontWeight: "800", color: COLORS.text, marginTop: 2 },
 
   scroll: { flex: 1 },
   content: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 36, gap: 14 },
@@ -214,18 +215,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     gap: 12,
+    backgroundColor: "#ffffff",
   },
   sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   sectionTitleBar: { width: 4, height: 20, borderRadius: 2, backgroundColor: COLORS.gold },
-  sectionTitle: { fontSize: 16, fontWeight: "800", color: COLORS.navy, textTransform: "uppercase", letterSpacing: 1 },
+  sectionTitle: { fontSize: 16, fontWeight: "800", color: COLORS.text, textTransform: "uppercase", letterSpacing: 1 },
   tripReadinessText: { color: COLORS.text, fontSize: 14, lineHeight: 20 },
   preTripButton: { backgroundColor: COLORS.navy, borderRadius: 9, alignItems: "center", paddingVertical: 13, paddingHorizontal: 16 },
   preTripButtonText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   row: { flexDirection: "row", gap: 12 },
   field: { flex: 1 },
   fieldRight: { alignItems: "flex-end" },
-  label: { fontSize: 13, color: COLORS.muted, marginBottom: 2 },
-  value: { fontSize: 16, fontWeight: "700", color: COLORS.navy, lineHeight: 22 },
+  label: { fontSize: 13, color: COLORS.text, marginBottom: 2 },
+  value: { fontSize: 16, fontWeight: "700", color: COLORS.text, lineHeight: 22 },
   alignRight: { textAlign: "right" },
   link: { textDecorationLine: "underline" },
 
@@ -237,9 +239,9 @@ const styles = StyleSheet.create({
 
   lineRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
   lineLabel: { flex: 1, fontSize: 15, color: COLORS.text, lineHeight: 21 },
-  lineValue: { fontSize: 16, fontWeight: "600", color: COLORS.navy },
-  lineValueBold: { fontSize: 16, fontWeight: "800", color: COLORS.navy },
+  lineValue: { fontSize: 16, fontWeight: "600", color: COLORS.text },
+  lineValueBold: { fontSize: 16, fontWeight: "800", color: COLORS.text },
   totalRow: { marginTop: 6, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border },
-  totalLabel: { fontSize: 18, fontWeight: "800", color: COLORS.navy },
-  totalValue: { fontSize: 20, fontWeight: "800", color: COLORS.navy },
+  totalLabel: { fontSize: 18, fontWeight: "800", color: COLORS.text },
+  totalValue: { fontSize: 20, fontWeight: "800", color: COLORS.text },
 });

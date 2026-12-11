@@ -73,6 +73,7 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
   const fieldFocus = { onInputFocus: keyboard.onInputFocus, onInputBlur: keyboard.onInputBlur };
 
   const [confirm, setConfirm] = useState<"logOut" | "delete" | null>(null);
+  const [profileView, setProfileView] = useState<"summary" | "personal" | "password" | "emergency" | "license">("summary");
   const [deletionMessage, setDeletionMessage] = useState<Message>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [crewProfile, setCrewProfile] = useState<CrewProfile | null>(null);
@@ -380,379 +381,187 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
     }
   };
 
-  const locked = !editing;
-  const detailsHighlighted = highlight === "name" || highlight === "email" || highlight === "contact";
+  const closeProfileView = () => setProfileView("summary");
+
+  if (profileView === "personal") {
+    return (
+      <View style={styles.flex}>
+        <MobilePageHeader title="Personal details" onBack={closeProfileView} />
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
+          <FormField label="First name" required value={profile.firstName} onChangeText={(firstName) => editProfile({ firstName })} autoCapitalize="words" error={profileTried ? profileErrors.firstName : null} {...fieldFocus} />
+          <FormField label="Last name" required value={profile.lastName} onChangeText={(lastName) => editProfile({ lastName })} autoCapitalize="words" error={profileTried ? profileErrors.lastName : null} {...fieldFocus} />
+          <FormField label="Email address" readOnly value={profile.email} />
+          <PhoneField label="Mobile number" required digits={profile.phone} onChangeDigits={(phone) => editProfile({ phone })} error={phoneError} {...fieldFocus} />
+          <FormField label="Role" readOnly value={ROLE_LABELS[user.role]} />
+          <StatusMessage message={profileMessage} />
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.secondaryButton} onPress={closeProfileView}><Text style={styles.secondaryButtonText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.primaryButton, (!profileChanged || profileSaving) && styles.buttonDisabled]} onPress={() => void saveProfile()} disabled={!profileChanged || profileSaving}>
+              <Text style={styles.primaryButtonText}>{profileSaving ? "Saving…" : "Save"}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (profileView === "password") {
+    return (
+      <View style={styles.flex}>
+        <MobilePageHeader title="Password and security" onBack={closeProfileView} />
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
+          <FormField label="Current password" required value={passwords.current} onChangeText={(current) => editPasswords({ current })} password error={showPasswordError("current")} {...fieldFocus} />
+          <FormField label="New password" required value={passwords.next} onChangeText={(next) => editPasswords({ next })} password error={showPasswordError("next")} {...fieldFocus} />
+          <View style={styles.rules}>
+            {PASSWORD_RULES.map((rule) => {
+              const met = rule.test(passwords.next);
+              return <Text key={rule.label} style={[styles.ruleText, met && styles.ruleTextMet]}>• {rule.label}</Text>;
+            })}
+          </View>
+          <FormField label="Confirm new password" required value={passwords.confirm} onChangeText={(confirm) => editPasswords({ confirm })} password error={showPasswordError("confirm")} {...fieldFocus} />
+          <StatusMessage message={passwordMessage} />
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.secondaryButton} onPress={closeProfileView}><Text style={styles.secondaryButtonText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.primaryButton, (!passwordReady || passwordSaving) && styles.buttonDisabled]} onPress={() => void savePassword()} disabled={!passwordReady || passwordSaving}>
+              <Text style={styles.primaryButtonText}>{passwordSaving ? "Updating…" : "Update"}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (profileView === "emergency") {
+    return (
+      <View style={styles.flex}>
+        <MobilePageHeader title="Emergency contact" onBack={closeProfileView} />
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
+          {crewProfileLoading ? <Text style={styles.infoValueEmpty}>Loading crew profile…</Text> : crewProfileError ? (
+            <><StatusMessage message={{ type: "error", text: crewProfileError }} /><TouchableOpacity style={styles.primaryButton} onPress={() => void loadCrewProfile()}><Text style={styles.primaryButtonText}>Retry</Text></TouchableOpacity></>
+          ) : ownCrewProfile ? (
+            <>
+              {crewProfileStale ? <StatusMessage message={{ type: "error", text: `Showing saved crew details. ${crewProfileError ?? "Refresh when online."}` }} /> : null}
+              <FormField label="Contact name" required value={emergencyEditing ? emergencyName : ownCrewProfile.emergencyName} onChangeText={setEmergencyName} readOnly={!emergencyEditing} autoCapitalize="words" error={emergencyTried ? emergencyNameError : null} />
+              <PhoneField label="Contact mobile number" required digits={emergencyEditing ? emergencyPhone : phLocalDigits(ownCrewProfile.emergencyContact)} onChangeDigits={setEmergencyPhone} readOnly={!emergencyEditing} error={emergencyTried ? emergencyPhoneError : null} />
+              <StatusMessage message={emergencyMessage} />
+              {emergencyEditing ? (
+                <View style={styles.buttonRow}>
+                  <TouchableOpacity style={styles.secondaryButton} onPress={cancelEmergencyEdit}><Text style={styles.secondaryButtonText}>Cancel</Text></TouchableOpacity>
+                  <TouchableOpacity style={[styles.primaryButton, emergencySaving && styles.buttonDisabled]} onPress={() => void saveEmergency()} disabled={emergencySaving}><Text style={styles.primaryButtonText}>{emergencySaving ? "Saving…" : "Save"}</Text></TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.primaryButton} onPress={startEmergencyEdit}><Text style={styles.primaryButtonText}>Edit emergency contact</Text></TouchableOpacity>
+              )}
+            </>
+          ) : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (profileView === "license") {
+    return (
+      <View style={styles.flex}>
+        <MobilePageHeader title="Driver license" onBack={closeProfileView} />
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
+          {ownCrewProfile?.license ? (
+            <>
+              <FormField label="License number" value={ownCrewProfile.license.number ?? "Not on record"} readOnly />
+              <FormField label="License type" value={ownCrewProfile.license.type} readOnly />
+              <FormField label="Expiry date" value={ownCrewProfile.license.expiry ?? "Not on record"} readOnly />
+              {ownCrewProfile.renewalRequest?.status === "Requested" ? <StatusMessage message={{ type: "success", text: "Renewal request submitted. Waiting for Admin approval." }} /> : null}
+              {ownCrewProfile.renewalRequest?.status === "Rejected" ? <StatusMessage message={{ type: "error", text: `Renewal rejected: ${ownCrewProfile.renewalRequest.decisionReason ?? "Please review and resubmit."}` }} /> : null}
+              <StatusMessage message={renewalMessage} />
+              {renewalFormOpen ? (
+                <>
+                  <FormField label="New license expiry date" required value={newLicenseExpiry} onChangeText={(value) => { setNewLicenseExpiry(value); setRenewalMessage(null); }} placeholder="YYYY-MM-DD" error={renewalTried ? renewalError : null} />
+                  <View style={styles.buttonRow}>
+                    <TouchableOpacity style={styles.secondaryButton} onPress={() => setRenewalFormOpen(false)}><Text style={styles.secondaryButtonText}>Cancel</Text></TouchableOpacity>
+                    <TouchableOpacity style={[styles.primaryButton, renewalSaving && styles.buttonDisabled]} onPress={() => void sendRenewal()} disabled={renewalSaving}><Text style={styles.primaryButtonText}>{renewalSaving ? "Submitting…" : "Submit"}</Text></TouchableOpacity>
+                  </View>
+                </>
+              ) : ownCrewProfile.renewalRequest?.status !== "Requested" ? (
+                <TouchableOpacity style={styles.primaryButton} onPress={() => { setNewLicenseExpiry(""); setRenewalMessage(null); setRenewalFormOpen(true); }}><Text style={styles.primaryButtonText}>Renewed</Text></TouchableOpacity>
+              ) : null}
+            </>
+          ) : crewProfileLoading ? <Text style={styles.infoValueEmpty}>Loading license details…</Text> : <StatusMessage message={{ type: "error", text: crewProfileError ?? "License details unavailable." }} />}
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.flex}>
+      {onBackToNotifications ? (
+        <TouchableOpacity style={styles.backLink} onPress={onBackToNotifications} hitSlop={10} accessibilityRole="button">
+          <ChevronIcon size={16} direction="left" color={COLORS.navy} strokeWidth={2.4} />
+          <Text style={styles.backLinkText}>Back to notifications</Text>
+        </TouchableOpacity>
+      ) : null}
+      <MobilePageHeader title="Profile" subtitle="Manage your account and BMS information." />
       <ScrollView
-        ref={keyboard.scrollRef}
         style={styles.scroll}
-        contentContainerStyle={[styles.content, keyboard.contentPaddingBottom > 0 && { paddingBottom: keyboard.contentPaddingBottom }]}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[COLORS.navy, COLORS.gold]} tintColor={COLORS.navy} />
-        }
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[COLORS.navy]} tintColor={COLORS.navy} />}
       >
-        <View ref={keyboard.contentRef} collapsable={false}>
-          {onBackToNotifications ? (
-            <TouchableOpacity style={styles.backLink} onPress={onBackToNotifications} hitSlop={10} accessibilityRole="button">
-              <ChevronIcon size={16} direction="left" color={COLORS.navy} strokeWidth={2.4} />
-              <Text style={styles.backLinkText}>Back to notifications</Text>
-            </TouchableOpacity>
-          ) : null}
-
-          <MobilePageHeader title="Profile" subtitle="Manage your personal details and account settings." />
-
-          {/* Identity card */}
-          <View style={[styles.card, styles.identityCard]}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials(user)}</Text>
-            </View>
+        <View style={styles.identityCard}>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{initials(user)}</Text></View>
+          <View style={styles.identityText}>
             <Text style={styles.name}>{user.name}</Text>
-            <View style={styles.rolePill}>
-              <Text style={styles.rolePillText}>{ROLE_LABELS[user.role].toUpperCase()}</Text>
-            </View>
-            <View style={styles.infoList}>
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Email</Text>
-                <Text style={styles.infoValue}>{user.email}</Text>
-              </View>
-              <View style={[styles.infoRow, styles.infoRowLast]}>
-                <Text style={styles.infoLabel}>Mobile number</Text>
-                <Text style={[styles.infoValue, !user.phone && styles.infoValueEmpty]}>
-                  {user.phone ? formatPhMobile(user.phone) : "No mobile number on record"}
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.rolePillText}>{ROLE_LABELS[user.role]}</Text>
+            <Text style={styles.identityEmail}>{user.email}</Text>
           </View>
+        </View>
 
-          {/* Personal details */}
-          <View
-            style={[styles.card, detailsHighlighted && styles.cardHighlighted]}
-            onLayout={(e) => {
-              if (focusField === "name" || focusField === "email" || focusField === "contact") scrollToCard(e.nativeEvent.layout.y);
-            }}
-          >
-            <Text style={styles.cardTitle}>Personal Details</Text>
-            <FormField
-              label="First name"
-              required
-              readOnly={locked}
-              highlighted={highlight === "name"}
-              value={profile.firstName}
-              onChangeText={(firstName) => editProfile({ firstName })}
-              autoCapitalize="words"
-              error={profileTried ? profileErrors.firstName : null}
-              {...fieldFocus}
-            />
-            <FormField
-              label="Last name"
-              required
-              readOnly={locked}
-              highlighted={highlight === "name"}
-              value={profile.lastName}
-              onChangeText={(lastName) => editProfile({ lastName })}
-              autoCapitalize="words"
-              error={profileTried ? profileErrors.lastName : null}
-              {...fieldFocus}
-            />
-            {/* Changing the email needs a code sent to the new address (shared auth); not in the app yet. */}
-            <FormField
-              label="Email address"
-              required
-              readOnly
-              highlighted={highlight === "email"}
-              value={profile.email}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              error={profileTried ? profileErrors.email : null}
-              {...fieldFocus}
-            />
-            <PhoneField
-              label="Mobile number"
-              required
-              readOnly={locked}
-              highlighted={highlight === "contact"}
-              digits={profile.phone}
-              onChangeDigits={(phone) => editProfile({ phone })}
-              error={editing ? phoneError : null}
-              {...fieldFocus}
-            />
-            <FormField label="Role" value={ROLE_LABELS[user.role]} readOnly />
+        <Text style={styles.sectionTitle}>Account</Text>
+        <View style={styles.settingsCard}>
+          <SettingRow title="Personal details" caption={user.phone ? formatPhMobile(user.phone) : "No mobile number yet"} onPress={() => { setProfile(profileFormFrom(user)); setProfileView("personal"); }} />
+          <View style={styles.rowDivider} />
+          <SettingRow title="Password and security" caption="Change your password" onPress={() => setProfileView("password")} />
+        </View>
 
-            <StatusMessage message={profileMessage} />
-            {editing ? (
-              <View style={styles.buttonRow}>
-                <TouchableOpacity
-                  style={[styles.secondaryButton, profileSaving && styles.buttonDisabled]}
-                  onPress={cancelProfile}
-                  disabled={profileSaving}
-                >
-                  <Text style={styles.secondaryButtonText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.primaryButton, (!profileChanged || profileSaving) && styles.buttonDisabled]}
-                  onPress={() => void saveProfile()}
-                  disabled={!profileChanged || profileSaving}
-                >
-                  <Text style={styles.primaryButtonText}>{profileSaving ? "Saving..." : "Save Changes"}</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.buttonRow}>
-                <TouchableOpacity style={styles.primaryButton} onPress={startEditing} accessibilityRole="button">
-                  <Text style={styles.primaryButtonText}>Edit</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-
-          {/* Crew emergency contact: editable by the signed-in driver or helper. */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Emergency Contact</Text>
-            {crewProfileLoading && !ownCrewProfile ? <Text style={styles.infoValueEmpty}>Loading crew profile...</Text> : null}
-            {crewProfileError && !ownCrewProfile ? (
-              <>
-                <StatusMessage message={{ type: "error", text: crewProfileError }} />
-                <TouchableOpacity style={styles.primaryButton} onPress={() => void loadCrewProfile()} accessibilityRole="button">
-                  <Text style={styles.primaryButtonText}>Retry</Text>
-                </TouchableOpacity>
-              </>
-            ) : null}
-            {ownCrewProfile ? (
-              <>
-                {crewProfileStale ? <StatusMessage message={{ type: "error", text: `Showing saved crew details. ${crewProfileError ?? "Refresh when you are back online."}` }} /> : null}
-                <FormField
-                  label="Contact name"
-                  required
-                  value={emergencyEditing ? emergencyName : ownCrewProfile.emergencyName}
-                  onChangeText={setEmergencyName}
-                  readOnly={!emergencyEditing}
-                  autoCapitalize="words"
-                  maxLength={160}
-                  error={emergencyTried ? emergencyNameError : null}
-                  {...fieldFocus}
-                />
-                <PhoneField
-                  label="Contact mobile number"
-                  required
-                  digits={emergencyEditing ? emergencyPhone : phLocalDigits(ownCrewProfile.emergencyContact)}
-                  onChangeDigits={setEmergencyPhone}
-                  readOnly={!emergencyEditing}
-                  error={emergencyTried ? emergencyPhoneError : null}
-                  {...fieldFocus}
-                />
-                <StatusMessage message={emergencyMessage} />
-                {emergencyEditing ? (
-                  <View style={styles.buttonRow}>
-                    <TouchableOpacity style={[styles.secondaryButton, emergencySaving && styles.buttonDisabled]} onPress={cancelEmergencyEdit} disabled={emergencySaving}>
-                      <Text style={styles.secondaryButtonText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[styles.primaryButton, emergencySaving && styles.buttonDisabled]} onPress={() => void saveEmergency()} disabled={emergencySaving}>
-                      <Text style={styles.primaryButtonText}>{emergencySaving ? "Saving..." : "Save Contact"}</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <View style={styles.buttonRow}>
-                    <TouchableOpacity style={styles.primaryButton} onPress={startEmergencyEdit} accessibilityRole="button">
-                      <Text style={styles.primaryButtonText}>Edit Emergency Contact</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </>
-            ) : null}
-          </View>
-
-          {/* Only drivers can see their license and submit a renewal date for Admin approval. */}
+        <Text style={styles.sectionTitle}>BMS information</Text>
+        <View style={styles.settingsCard}>
+          <SettingRow title="Emergency contact" caption={ownCrewProfile?.emergencyName || (crewProfileLoading ? "Loading…" : "View contact details")} onPress={() => setProfileView("emergency")} />
           {user.role === "driver" ? (
-            <View
-              style={[styles.card, highlight === "license" && styles.cardHighlighted]}
-              onLayout={(e) => {
-                if (focusField === "license") scrollToCard(e.nativeEvent.layout.y);
-              }}
-            >
-              <Text style={styles.cardTitle}>Driver License</Text>
-              {crewProfileLoading && !ownCrewProfile ? <Text style={styles.infoValueEmpty}>Loading license details...</Text> : null}
-              {crewProfileError && !ownCrewProfile ? <StatusMessage message={{ type: "error", text: crewProfileError }} /> : null}
-              {ownCrewProfile?.license ? (
-                <>
-                  <FormField label="License number" value={ownCrewProfile.license.number ?? "Not on record"} readOnly />
-                  <FormField label="License type" value={ownCrewProfile.license.type} readOnly />
-                  <FormField label="Expiry date" value={ownCrewProfile.license.expiry ?? "Not on record"} readOnly />
-                  {ownCrewProfile.renewalRequest?.status === "Requested" ? (
-                    <StatusMessage message={{ type: "success", text: `Renewal request submitted for ${ownCrewProfile.renewalRequest.proposedExpiry ?? "review"}. Waiting for Admin approval.` }} />
-                  ) : null}
-                  {ownCrewProfile.renewalRequest?.status === "Rejected" ? (
-                    <StatusMessage message={{ type: "error", text: `Renewal rejected: ${ownCrewProfile.renewalRequest.decisionReason ?? "Please review and resubmit."}` }} />
-                  ) : null}
-                  {ownCrewProfile.renewalRequest?.status === "Approved" ? (
-                    <StatusMessage message={{ type: "success", text: "Your latest license renewal was approved." }} />
-                  ) : null}
-                  <StatusMessage message={renewalMessage} />
-                  {renewalFormOpen ? (
-                    <>
-                      <FormField
-                        label="New license expiry date"
-                        required
-                        value={newLicenseExpiry}
-                        onChangeText={(value) => { setNewLicenseExpiry(value); setRenewalMessage(null); }}
-                        placeholder="YYYY-MM-DD"
-                        autoCapitalize="none"
-                        error={renewalTried ? renewalError : null}
-                        {...fieldFocus}
-                      />
-                      <View style={styles.buttonRow}>
-                        <TouchableOpacity style={[styles.secondaryButton, renewalSaving && styles.buttonDisabled]} onPress={() => { setRenewalFormOpen(false); setRenewalTried(false); }} disabled={renewalSaving}>
-                          <Text style={styles.secondaryButtonText}>Cancel</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.primaryButton, renewalSaving && styles.buttonDisabled]} onPress={() => void sendRenewal()} disabled={renewalSaving}>
-                          <Text style={styles.primaryButtonText}>{renewalSaving ? "Submitting..." : "Submit for Approval"}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </>
-                  ) : ownCrewProfile.renewalRequest?.status !== "Requested" ? (
-                    <TouchableOpacity style={styles.primaryButton} onPress={() => { setNewLicenseExpiry(""); setRenewalMessage(null); setRenewalFormOpen(true); }} accessibilityRole="button">
-                      <Text style={styles.primaryButtonText}>Renewed</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </>
-              ) : null}
-            </View>
+            <>
+              <View style={styles.rowDivider} />
+              <SettingRow title="Driver license" caption={ownCrewProfile?.license?.expiry ? `Expires ${ownCrewProfile.license.expiry}` : "View license details"} onPress={() => setProfileView("license")} />
+            </>
           ) : null}
+        </View>
 
-          {/* Password */}
-          <View
-            style={[styles.card, highlight === "password" && styles.cardHighlighted]}
-            onLayout={(e) => {
-              if (focusField === "password") scrollToCard(e.nativeEvent.layout.y);
-            }}
-          >
-            <Text style={styles.cardTitle}>Password</Text>
-            <FormField
-              label="Current password"
-              required
-              value={passwords.current}
-              onChangeText={(current) => editPasswords({ current })}
-              placeholder="Enter your current password"
-              password
-              error={showPasswordError("current")}
-              {...fieldFocus}
-            />
-            <FormField
-              label="New password"
-              required
-              value={passwords.next}
-              onChangeText={(next) => editPasswords({ next })}
-              placeholder="Create a new password"
-              password
-              error={showPasswordError("next")}
-              {...fieldFocus}
-            />
-            <View style={styles.rules} accessibilityLabel="Password rules">
-              {PASSWORD_RULES.map((rule) => {
-                const met = rule.test(passwords.next);
-                return (
-                  <View key={rule.label} style={styles.ruleRow} accessibilityLabel={`${rule.label}, ${met ? "met" : "not met"}`}>
-                    <View style={[styles.ruleIcon, met ? styles.ruleIconMet : styles.ruleIconUnmet]}>
-                      {met ? <CheckIcon size={12} /> : null}
-                    </View>
-                    <Text style={[styles.ruleText, met && styles.ruleTextMet]}>{rule.label}</Text>
-                  </View>
-                );
-              })}
-            </View>
-            <FormField
-              label="Confirm new password"
-              required
-              value={passwords.confirm}
-              onChangeText={(confirmValue) => editPasswords({ confirm: confirmValue })}
-              placeholder="Re-enter new password"
-              password
-              error={showPasswordError("confirm")}
-              {...fieldFocus}
-            />
-
-            <StatusMessage message={passwordMessage} />
-            <View style={styles.buttonRow}>
-              <TouchableOpacity
-                style={[styles.secondaryButton, (!passwordTyped || passwordSaving) && styles.buttonDisabled]}
-                onPress={cancelPassword}
-                disabled={!passwordTyped || passwordSaving}
-              >
-                <Text style={styles.secondaryButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.primaryButton, (!passwordReady || passwordSaving) && styles.buttonDisabled]}
-                onPress={() => void savePassword()}
-                disabled={!passwordReady || passwordSaving}
-              >
-                <Text style={styles.primaryButtonText}>{passwordSaving ? "Updating..." : "Update Password"}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Account deletion */}
-          <View style={styles.card}>
-            <View style={styles.dangerTitleRow}>
-              <WarningIcon />
-              <Text style={styles.cardTitleNoMargin}>Account Deletion</Text>
-            </View>
-            <Text style={styles.dangerText}>
-              Requesting deletion notifies your administrator. Once approved, your account and job order records are
-              permanently removed — this can't be undone.
-            </Text>
-            <StatusMessage message={deletionMessage} />
-            <TouchableOpacity
-              style={[styles.deleteButton, deletionRequested && styles.buttonDisabled]}
-              onPress={() => setConfirm("delete")}
-              disabled={deletionRequested}
-              accessibilityRole="button"
-            >
-              <Text style={styles.deleteText}>{deletionRequested ? "Deletion requested" : "Request account deletion"}</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Log out: same colors as Request account deletion */}
-          <TouchableOpacity style={styles.logOutButton} onPress={() => setConfirm("logOut")} accessibilityRole="button" activeOpacity={0.85}>
-            <Text style={styles.deleteText}>Log out</Text>
-          </TouchableOpacity>
+        <Text style={styles.sectionTitle}>Account actions</Text>
+        <View style={styles.settingsCard}>
+          <SettingRow title={deletionRequested ? "Deletion requested" : "Request account deletion"} caption="Administrator review required" danger={true} onPress={() => !deletionRequested && setConfirm("delete")} />
+          <View style={styles.rowDivider} />
+          <SettingRow title="Log out" caption="Sign out of BMS on this phone" danger={true} onPress={() => setConfirm("logOut")} />
         </View>
       </ScrollView>
 
-      <ConfirmDialog
-        visible={confirm === "logOut"}
-        title="Log out?"
-        message="You will be logged out on this phone. Your saved data stays on the phone until someone else signs in."
-        confirmLabel="Log out"
-        variant="danger"
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => {
-          setConfirm(null);
-          void signOut();
-        }}
-      />
-      <ConfirmDialog
-        visible={confirm === "delete"}
-        title="Request account deletion?"
-        message="Your administrator will be notified to review this request. Once approved, your account can't be recovered."
-        confirmLabel="Send request"
-        variant="danger"
-        onCancel={() => setConfirm(null)}
-        onConfirm={async () => {
-          setConfirm(null);
-          await requestAccountDeletion();
-          setDeletionMessage({ type: "success", text: "Request sent. Your administrator will review it." });
-        }}
-      />
+      <ConfirmDialog visible={confirm === "logOut"} title="Log out of BMS?" message="Are you sure you want to sign out?" confirmLabel="Log out" variant="danger" onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void signOut(); }} />
+      <ConfirmDialog visible={confirm === "delete"} title="Request account deletion?" message="Your administrator will review this request. Once approved, your account can't be recovered." confirmLabel="Send request" variant="danger" onCancel={() => setConfirm(null)} onConfirm={async () => { setConfirm(null); await requestAccountDeletion(); setDeletionMessage({ type: "success", text: "Request sent." }); }} />
     </View>
+  );
+}
+
+function SettingRow({ title, caption, danger = false, onPress }: { title: string; caption: string; danger?: boolean; onPress: () => void }) {
+  return (
+    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={styles.settingRow} activeOpacity={0.75}>
+      <View style={styles.settingText}>
+        <Text style={[styles.settingTitle, danger && styles.settingTitleDanger]}>{title}</Text>
+        <Text numberOfLines={1} style={styles.settingCaption}>{caption}</Text>
+      </View>
+      <ChevronIcon size={18} color={danger ? COLORS.danger : "#94a3b8"} />
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, backgroundColor: "#ffffff" },
-  content: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36 },
+  scroll: { flex: 1, backgroundColor: COLORS.page },
+  content: { paddingHorizontal: 16, paddingBottom: 36 },
+  formContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 36 },
 
   backLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginBottom: 14 },
   backLinkText: { color: COLORS.navy, fontSize: 15, fontWeight: "700" },
@@ -769,7 +578,21 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 19, fontWeight: "800", color: COLORS.navy, marginBottom: 14 },
   cardTitleNoMargin: { fontSize: 19, fontWeight: "800", color: COLORS.navy },
 
-  identityCard: { alignItems: "center", paddingVertical: 22 },
+  identityCard: {
+    marginHorizontal: 0,
+    marginTop: 4,
+    marginBottom: 18,
+    minHeight: 104,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    backgroundColor: "#ffffff",
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+  },
+  identityText: { flex: 1, minWidth: 0, marginLeft: 14 },
+  identityEmail: { marginTop: 4, color: COLORS.muted, fontSize: 13 },
   avatar: {
     width: 84,
     height: 84,
@@ -789,6 +612,14 @@ const styles = StyleSheet.create({
     borderColor: COLORS.navy,
   },
   rolePillText: { fontSize: 13, fontWeight: "800", color: COLORS.navy, letterSpacing: 0.8 },
+  sectionTitle: { marginTop: 8, marginBottom: 8, color: "#334155", fontSize: 14, fontWeight: "800" },
+  settingsCard: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, backgroundColor: "#ffffff", overflow: "hidden" },
+  settingRow: { minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
+  settingText: { flex: 1, minWidth: 0 },
+  settingTitle: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
+  settingTitleDanger: { color: COLORS.danger },
+  settingCaption: { marginTop: 3, color: COLORS.muted, fontSize: 13 },
+  rowDivider: { height: 1, marginLeft: 16, backgroundColor: "#edf0f5" },
   infoList: { alignSelf: "stretch", marginTop: 18, borderTopWidth: 1, borderTopColor: COLORS.border },
   infoRow: {
     flexDirection: "row",
