@@ -134,6 +134,8 @@ export type PaymentMethod = "CASH" | "GCASH" | "BANK_TRANSFER" | "XENDIT";
 /** How the add-ons availed during the trip were (or will be) paid. */
 export type AddOnPayment = "COD" | "GCASH" | "BANK_TRANSFER" | "XENDIT" | "UNPAID";
 
+export const MAX_POST_SERVICE_ADD_ON_UNITS = 50;
+
 /** What the driver/helper submits after a service is done. */
 export type PostServiceRecord = {
   jobOrderId: string;
