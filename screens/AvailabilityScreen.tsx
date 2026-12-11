@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   RefreshControl,
   ScrollView,
@@ -17,9 +17,10 @@ import { COLORS } from "../constants/colors";
 import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
 import { LEAVE_TYPES, WEEKDAYS } from "../seeders/availability";
 import { useAvailabilityStore, useMyWeeklyAvailability } from "../stores/availabilityStore";
+import { useMyJobOrders } from "../stores/jobOrdersStore";
 import { useCurrentUser } from "../stores/userStore";
-import type { LeaveRequest, LeaveRequestRecord, LeaveType, Weekday, WeeklyAvailability } from "../types/bms";
-import { formatShortDate, inclusiveDayCount } from "../utils/dates";
+import type { JobOrder, LeaveRequest, LeaveRequestRecord, LeaveType, Weekday, WeeklyAvailability } from "../types/bms";
+import { formatLongDate, formatShortDate, formatTime12h, inclusiveDayCount } from "../utils/dates";
 import { logHandled } from "../utils/log";
 
 function FieldLabel({ children, required = false }: { children: string; required?: boolean }) {
@@ -65,9 +66,39 @@ function DayCheckbox({
 const EMPTY_LEAVE = { leaveType: null as LeaveType | null, startDate: null as string | null, endDate: null as string | null, reason: "" };
 const EMPTY_LEAVE_REQUESTS: LeaveRequestRecord[] = [];
 
+function findAffectedTrips(jobOrders: JobOrder[], startDate: string, endDate: string): JobOrder[] {
+  return jobOrders
+    .filter((jobOrder) => jobOrder.status !== "COMPLETED" && jobOrder.date >= startDate && jobOrder.date <= endDate)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.pickupTime.localeCompare(b.pickupTime));
+}
+
+function AffectedTrips({ trips }: { trips: JobOrder[] }) {
+  return (
+    <View style={styles.affectedTrips}>
+      <Text style={styles.affectedTripsTitle}>Trips affected by these dates</Text>
+      {trips.length === 0 ? (
+        <Text style={styles.affectedTripsEmpty}>No assigned trips overlap these dates.</Text>
+      ) : (
+        trips.map((trip) => (
+          <View key={trip.id} style={styles.affectedTrip}>
+            <Text style={styles.affectedTripNumber}>{trip.jobOrderNumber}</Text>
+            <Text style={styles.affectedTripDetail}>
+              {formatLongDate(trip.date)} · {formatTime12h(trip.pickupTime)}
+            </Text>
+            <Text style={styles.affectedTripDetail}>
+              {trip.pickupAddress} to {trip.deliveryAddress}
+            </Text>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
 export function AvailabilityScreen() {
   // Weekly availability
   const user = useCurrentUser();
+  const jobOrders = useMyJobOrders();
   const { availability: savedAvailability, isSet: availabilitySet } = useMyWeeklyAvailability(user);
   const saveWeekly = useAvailabilityStore((s) => s.saveWeekly);
   const submitLeaveRequest = useAvailabilityStore((s) => s.submitLeave);
@@ -165,6 +196,12 @@ export function AvailabilityScreen() {
   };
 
   const totalDays = leave.startDate && leave.endDate ? inclusiveDayCount(leave.startDate, leave.endDate) : null;
+  const affectedTrips = useMemo(
+    () => leave.startDate && leave.endDate
+      ? findAffectedTrips(jobOrders, leave.startDate, leave.endDate)
+      : [],
+    [jobOrders, leave.startDate, leave.endDate],
+  );
 
   const submitLeave = async () => {
     if (!leave.leaveType || !leave.startDate || !leave.endDate || !leave.reason.trim()) {
@@ -315,6 +352,8 @@ export function AvailabilityScreen() {
             </Text>
           </View>
 
+          {leave.startDate && leave.endDate ? <AffectedTrips trips={affectedTrips} /> : null}
+
           <FieldLabel required>Reason for leave</FieldLabel>
           <TextInput
             style={styles.textArea}
@@ -385,6 +424,7 @@ export function AvailabilityScreen() {
                       {" · "}{dayCount} day{dayCount === 1 ? "" : "s"}
                     </Text>
                     <Text style={styles.leaveRequestReason}>{request.reason}</Text>
+                    <AffectedTrips trips={findAffectedTrips(jobOrders, request.startDate, request.endDate)} />
                     {request.syncPending ? (
                       <Text style={styles.leaveRequestNote}>This request is saved on this device and hasn't been sent yet.</Text>
                     ) : null}
@@ -533,6 +573,19 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontSize: 16, color: COLORS.text },
   totalValue: { fontSize: 16, fontWeight: "800", color: COLORS.text },
+  affectedTrips: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+    backgroundColor: COLORS.inputBackground,
+  },
+  affectedTripsTitle: { fontSize: 14, fontWeight: "800", color: COLORS.navy },
+  affectedTripsEmpty: { color: COLORS.muted, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  affectedTrip: { borderTopWidth: 1, borderTopColor: COLORS.border, marginTop: 8, paddingTop: 8 },
+  affectedTripNumber: { color: COLORS.text, fontSize: 14, fontWeight: "800" },
+  affectedTripDetail: { color: COLORS.muted, fontSize: 13, lineHeight: 18, marginTop: 2 },
   textArea: {
     minHeight: 110,
     padding: 14,
