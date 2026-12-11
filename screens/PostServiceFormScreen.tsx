@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CaretDownIcon, CheckIcon, ChevronIcon } from "../components/BmsIcons";
 import { OptionPickerModal } from "../components/OptionPickerModal";
@@ -24,8 +25,8 @@ type FieldKey = "arrival" | "odometer" | "notes" | "issue";
  * Where this record stands with the server (spec bms/0022), shown at the top of the form.
  * Null when there is nothing to say (sent, or never submitted).
  */
-export function syncNotice(record: PostServiceRecord | undefined, locked: boolean): { tone: "info" | "warning" | "error"; text: string } | null {
-  if (locked) return { tone: "info", text: "This record is finalized and can no longer be changed." };
+export function syncNotice(record: PostServiceRecord | undefined, locked: boolean): { tone: "info" | "success" | "warning" | "error"; text: string } | null {
+  if (locked) return { tone: "success", text: "This record is finalized and can no longer be changed." };
   if (!record) return null;
   if (record.syncBlocked) return { tone: "error", text: `Not sent: ${record.lastError ?? "the server refused this record"}. Fix it and submit again.` };
   if (record.syncPending && record.lastError) return { tone: "warning", text: `Not sent yet: ${record.lastError} It will be retried automatically.` };
@@ -81,6 +82,7 @@ export function PostServiceFormScreen({
   onBack,
   backLabel = "Back to post service list",
 }: PostServiceFormScreenProps) {
+  const insets = useSafeAreaInsets();
   const initialTime = splitTime(existingRecord?.arrivalTime);
   const [serviceCompleted, setServiceCompleted] = useState(existingRecord?.serviceCompleted ?? false);
   const [hour, setHour] = useState(initialTime.hour);
@@ -199,7 +201,7 @@ export function PostServiceFormScreen({
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity style={styles.backButton} onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel={backLabel}>
           <ChevronIcon size={16} direction="left" color={COLORS.text} strokeWidth={2.4} />
         </TouchableOpacity>
@@ -448,7 +450,7 @@ export function PostServiceFormScreen({
 
         {/* Issue reported */}
         <TouchableOpacity
-          style={[styles.checkRow, styles.issueRow, issueReported && styles.addOnRowChecked]}
+          style={[styles.checkRow, styles.issueRow, issueReported && styles.issueReportedRow]}
           onPress={() => setIssueReported((v) => !v)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: issueReported }}
@@ -515,16 +517,16 @@ export function PostServiceFormScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#ffffff" },
+  container: { flex: 1, backgroundColor: COLORS.page },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 18,
-    paddingTop: 16,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.page,
   },
   backButton: {
     width: 30,
@@ -536,37 +538,39 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerText: { flex: 1 },
-  title: { fontSize: 22, fontWeight: "800", color: COLORS.navy },
-  jobOrderNumber: { fontSize: 16, fontWeight: "800", color: COLORS.gold, marginTop: 2 },
+  title: { fontSize: 22, fontWeight: "800", color: COLORS.text },
+  jobOrderNumber: { fontSize: 16, fontWeight: "800", color: COLORS.text, marginTop: 2 },
 
   scroll: { flex: 1 },
   content: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 36 },
 
-  summary: { backgroundColor: "#eef0f6", borderRadius: 12, padding: 16, gap: 12 },
+  summary: { backgroundColor: "#ffffff", borderRadius: 12, padding: 16, gap: 12, borderWidth: 1, borderColor: COLORS.border },
   summaryRow: { flexDirection: "row", gap: 12 },
   summaryCol: { flex: 1 },
-  summaryLabel: { fontSize: 13, color: COLORS.muted, marginBottom: 2 },
-  summaryValue: { fontSize: 16, fontWeight: "800", color: COLORS.navy },
-  summaryTotal: { fontSize: 20, fontWeight: "800", color: COLORS.navy },
-  summaryHint: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  summaryLabel: { fontSize: 13, color: COLORS.text, marginBottom: 2 },
+  summaryValue: { fontSize: 16, fontWeight: "800", color: COLORS.text },
+  summaryTotal: { fontSize: 20, fontWeight: "800", color: COLORS.text },
+  summaryHint: { fontSize: 13, color: COLORS.text, marginTop: 2 },
 
   payment: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: "#d7dbe7" },
   paymentRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   paymentLabelCol: { flex: 1 },
-  paymentLabel: { fontSize: 15, fontWeight: "700", color: COLORS.navy },
-  paymentValue: { fontSize: 16, fontWeight: "800", color: COLORS.navy },
+  paymentLabel: { fontSize: 15, fontWeight: "700", color: COLORS.text },
+  paymentValue: { fontSize: 16, fontWeight: "800", color: COLORS.text },
   paymentBalanceRow: { paddingTop: 10, borderTopWidth: 1, borderTopColor: "#d7dbe7" },
-  paymentBalanceLabel: { fontSize: 16, fontWeight: "800", color: COLORS.navy },
+  paymentBalanceLabel: { fontSize: 16, fontWeight: "800", color: COLORS.text },
 
-  savedBanner: { marginTop: 12, backgroundColor: COLORS.navySoft, borderRadius: 10, padding: 12 },
-  savedBannerText: { color: COLORS.navy, fontSize: 14, fontWeight: "600" },
+  savedBanner: { marginTop: 12, backgroundColor: "#ffffff", borderColor: COLORS.border, borderWidth: 1, borderRadius: 10, padding: 12 },
+  savedBannerText: { color: COLORS.text, fontSize: 14, fontWeight: "600" },
 
   notice: { marginTop: 12, borderRadius: 10, padding: 12, borderWidth: 1 },
-  notice_info: { backgroundColor: COLORS.navySoft, borderColor: COLORS.navySoft },
+  notice_info: { backgroundColor: "#ffffff", borderColor: COLORS.border },
+  notice_success: { backgroundColor: "#dcfce7", borderColor: "#86d19f" },
   notice_warning: { backgroundColor: "#fff8e6", borderColor: "#f1d48a" },
   notice_error: { backgroundColor: "#fdecec", borderColor: "#f2b8b8" },
   noticeText: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  noticeText_info: { color: COLORS.navy },
+  noticeText_info: { color: COLORS.text },
+  noticeText_success: { color: "#166534" },
   noticeText_warning: { color: "#7a5a00" },
   noticeText_error: { color: COLORS.danger },
   readOnly: { opacity: 0.6 },
@@ -588,7 +592,7 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: "700",
-    color: COLORS.muted,
+    color: COLORS.text,
     letterSpacing: 0.6,
     textTransform: "uppercase",
     marginTop: 18,
@@ -632,7 +636,7 @@ const styles = StyleSheet.create({
   addOnRowChecked: { borderColor: COLORS.navy, borderWidth: 1.5, backgroundColor: "#f7f8fc" },
   addOnLabel: { flex: 1, fontSize: 16, color: COLORS.text },
   addOnPrice: { fontSize: 16, fontWeight: "800", color: COLORS.text },
-  hint: { fontSize: 13, lineHeight: 19, color: COLORS.muted, marginTop: 10 },
+  hint: { fontSize: 13, lineHeight: 19, color: COLORS.text, marginTop: 10 },
 
   select: {
     minHeight: 52,
@@ -675,6 +679,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  issueReportedRow: { borderColor: "#f1c15b", backgroundColor: "#fff3cd" },
 
   submitError: { marginTop: 16 },
   submitRow: { flexDirection: "row", justifyContent: "flex-end", marginTop: 20 },

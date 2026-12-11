@@ -121,7 +121,11 @@ export function NotificationsScreen({ onOpenNotification, onLoadingChange }: Not
       }
     >
       <View style={styles.headerWrap}>
-        <MobilePageHeader title="Notifications" subtitle="Stay updated on new assignments, changes, and reminders." />
+        <MobilePageHeader
+          title="Notifications"
+          subtitle="Stay updated on new assignments, changes, and reminders."
+          horizontalBleed={18}
+        />
 
         <View style={styles.filterRow}>
           {(["ALL", "UNREAD"] as const).map((key) => {
@@ -163,8 +167,8 @@ export function NotificationsScreen({ onOpenNotification, onLoadingChange }: Not
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: "#ffffff" },
-  content: { paddingTop: 20, paddingBottom: 36 },
+  scroll: { flex: 1, backgroundColor: COLORS.page },
+  content: { paddingTop: 0, paddingBottom: 36 },
   headerWrap: { paddingHorizontal: 18 },
 
   filterRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 18, paddingBottom: 6 },
@@ -183,7 +187,7 @@ const styles = StyleSheet.create({
   markAllText: { fontSize: 15, fontWeight: "700", color: COLORS.navy, textDecorationLine: "underline" },
 
   section: { marginTop: 18 },
-  sectionTitle: { fontSize: 19, fontWeight: "800", color: COLORS.navy, paddingHorizontal: 18, marginBottom: 8 },
+  sectionTitle: { fontSize: 19, fontWeight: "800", color: COLORS.text, paddingHorizontal: 18, marginBottom: 8 },
 
   // Rows run edge to edge so the unread highlight spans the full width, as in the design.
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 18, paddingVertical: 14 },

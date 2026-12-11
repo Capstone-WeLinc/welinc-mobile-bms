@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-import { CheckIcon } from "../components/BmsIcons";
 import { JobOrderCard } from "../components/JobOrderCard";
 import { JobOrderFilters } from "../components/JobOrderFilters";
 import { MobilePageHeader } from "../components/MobilePageHeader";
+import { StatusBadge } from "../components/StatusBadge";
 import { COLORS } from "../constants/colors";
 import { USE_SEEDER_AUTH } from "../services/AuthService";
 import { useJobOrdersStore, useMyJobOrders } from "../stores/jobOrdersStore";
@@ -32,16 +32,14 @@ function CardFooter({ jobOrder, record, onEdit }: { jobOrder: JobOrder; record?:
   if (jobOrder.postServiceLocked || jobOrder.status === "COMPLETED") {
     const locked = jobOrder.postServiceLocked;
     const state = locked ? null : sendState(record);
+    const statusLabel = locked ? "Finalized" : jobOrder.postServiceReturned ? "For Revision" : "Pending Verification";
+    const statusTone = locked ? "success" : jobOrder.postServiceReturned ? "warning" : "info";
     return (
       <View style={styles.footer}>
         <View style={styles.submittedCol}>
-          <View style={styles.submitted}>
-            <View style={styles.submittedIcon}>
-              <CheckIcon size={12} />
-            </View>
-            <Text style={styles.submittedText}>
-              {locked ? "Finalized" : jobOrder.postServiceReturned ? "Returned for correction" : "Record submitted · Job done"}
-            </Text>
+          <View style={styles.statusRow}>
+            <StatusBadge label={statusLabel} tone={statusTone} />
+            {record?.issueReported ? <StatusBadge label="Issue Reported" tone="warning" /> : null}
           </View>
           {state ? <Text style={[styles.sendState, record?.syncBlocked && styles.sendStateError]}>{state}</Text> : null}
         </View>
@@ -145,7 +143,12 @@ export function PostServiceScreen({ initialJobOrderId, fromNotification = false,
         <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[COLORS.navy, COLORS.gold]} tintColor={COLORS.navy} />
       }
     >
-      <MobilePageHeader title="Post Service Completion" subtitle="Submit complete booking details once a service is completed." />
+      <MobilePageHeader
+        title={"Post Service\nCompletion"}
+        titleNumberOfLines={2}
+        subtitle="Submit complete booking details once a service is completed."
+        horizontalBleed={18}
+      />
 
       <JobOrderFilters status={status} onStatusChange={setStatus} date={date} onDateChange={setDate} resultCount={visible.length} />
 
@@ -175,8 +178,8 @@ export function PostServiceScreen({ initialJobOrderId, fromNotification = false,
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: "#ffffff" },
-  content: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36 },
+  scroll: { flex: 1, backgroundColor: COLORS.page },
+  content: { paddingHorizontal: 18, paddingTop: 0, paddingBottom: 36 },
 
   footer: {
     flexDirection: "row",
@@ -188,18 +191,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-  submitted: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
-  submittedIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.success,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  submittedText: { fontSize: 14, fontWeight: "700", color: COLORS.success },
-  submittedCol: { flexShrink: 1, gap: 4 },
-  sendState: { fontSize: 13, color: "#7a5a00" },
+  statusRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
+  submittedCol: { flexShrink: 1, gap: 6 },
+  sendState: { fontSize: 13, color: "#1d6fd8" },
   sendStateError: { color: COLORS.danger },
   secondaryButton: {
     minHeight: 44,
@@ -235,5 +229,5 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     alignItems: "center",
   },
-  emptyText: { color: COLORS.muted, fontSize: 16 },
+  emptyText: { color: COLORS.text, fontSize: 16 },
 });

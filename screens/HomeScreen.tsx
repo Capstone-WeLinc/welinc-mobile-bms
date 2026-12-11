@@ -192,6 +192,7 @@ export function HomeScreen({ user, onOpenBooking, onLoadingChange }: HomeScreenP
       <MobilePageHeader
         title="Home"
         subtitle={`Hi, ${user.name}. Here's your schedule and tasks at a glance.`}
+        horizontalBleed={18}
       />
 
       {/* Overview */}
@@ -300,8 +301,8 @@ export function HomeScreen({ user, onOpenBooking, onLoadingChange }: HomeScreenP
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: "#ffffff" },
-  content: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36 },
+  scroll: { flex: 1, backgroundColor: COLORS.page },
+  content: { paddingHorizontal: 18, paddingTop: 0, paddingBottom: 36 },
 
   sectionHeader: {
     flexDirection: "row",
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
     marginTop: 24,
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 19, fontWeight: "800", color: COLORS.navy, flexShrink: 1 },
+  sectionTitle: { fontSize: 19, fontWeight: "800", color: COLORS.text, flexShrink: 1 },
   sectionMeta: { fontSize: 16, fontWeight: "600", color: COLORS.text, marginLeft: 8 },
 
   tileGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },

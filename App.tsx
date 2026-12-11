@@ -2,7 +2,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { ActivityIndicator, AppState, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -13,6 +13,7 @@ import {
   ListIcon,
   ProfileIcon,
 } from "./components/BmsIcons";
+import { ShellTabBar } from "./components/ShellTabBar";
 import { HomeScreen } from "./screens/HomeScreen";
 import { AvailabilityScreen } from "./screens/AvailabilityScreen";
 import { JobOrdersScreen } from "./screens/JobOrdersScreen";
@@ -26,6 +27,7 @@ import { initializeDatabase } from "./database/database";
 import { loadCachedAddOns } from "./services/AddOnCatalog";
 import { authService, USE_SEEDER_AUTH } from "./services/AuthService";
 import { syncService } from "./services/SyncService";
+import { COLORS } from "./constants/colors";
 import { useAvailabilityStore } from "./stores/availabilityStore";
 import { useJobOrdersStore } from "./stores/jobOrdersStore";
 import { useUserStore } from "./stores/userStore";
@@ -37,19 +39,18 @@ type TabKey = "home" | "availability" | "job-orders" | "forms" | "notifications"
 /** How often the app syncs while it is open and in the foreground (spec bms/0022). */
 const AUTO_REFRESH_MS = 45_000;
 
-const ACTIVE_ICON = "#d4a93f";
-const INACTIVE_ICON = "#b8c0e0";
-
 const TABS: Array<{
   key: TabKey;
   label: string;
+  labelLines?: number;
+  labelFontSize?: number;
   Icon: (props: { color: string; size?: number }) => ReactElement;
 }> = [
   { key: "home", label: "Home", Icon: HomeIcon },
-  { key: "availability", label: "Set Availability", Icon: ClockIcon },
+  { key: "availability", label: "Availability", Icon: ClockIcon },
   { key: "job-orders", label: "Job Orders", Icon: ListIcon },
-  { key: "forms", label: "Post Service Completion", Icon: DocumentIcon },
-  { key: "notifications", label: "Notifications", Icon: BellIcon },
+  { key: "forms", label: "Post Service", labelLines: 2, Icon: DocumentIcon },
+  { key: "notifications", label: "Notifications", labelFontSize: 9.5, Icon: BellIcon },
   { key: "profile", label: "Profile", Icon: ProfileIcon },
 ];
 
@@ -230,34 +231,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-        <View style={styles.tabBar}>
-          {visibleTabs.map(({ key, label, Icon }) => {
-            const isActive = key === activeTab;
-            return (
-              <TouchableOpacity
-                key={key}
-                style={styles.tabButton}
-                onPress={() => goToTab(key)}
-                accessibilityRole="tab"
-                accessibilityLabel={key === "notifications" && unreadCount > 0 ? `${label}, ${unreadCount} unread` : label}
-                accessibilityState={{ selected: isActive }}
-                activeOpacity={0.8}
-              >
-                <View>
-                  <Icon size={30} color={isActive ? ACTIVE_ICON : INACTIVE_ICON} />
-                  {key === "notifications" && unreadCount > 0 ? (
-                    <View style={styles.tabBadge}>
-                      <Text style={styles.tabBadgeText}>{unreadCount > 99 ? "99+" : unreadCount}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <SafeAreaView style={styles.body} edges={["bottom"]}>
+      <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
+        <View style={styles.body}>
           {activeTab === "home" ? (
             <HomeScreen
               key={navKey}
@@ -302,15 +277,21 @@ export default function App() {
               onBackToNotifications={fromNotification ? () => goToTab("notifications") : undefined}
             />
           )}
-        </SafeAreaView>
+        </View>
+        <ShellTabBar
+          tabs={visibleTabs}
+          active={activeTab}
+          unreadCount={unreadCount}
+          onPress={(key) => goToTab(key)}
+        />
       </SafeAreaView>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#070b45" },
+  safeArea: { flex: 1, backgroundColor: COLORS.page },
   loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#101958", padding: 24 },
   errorTitle: { color: "#ffffff", fontSize: 16, fontWeight: "800", textAlign: "center" },
   errorDetails: { color: "#b8c0e0", fontSize: 13, marginTop: 8, textAlign: "center" },
@@ -340,5 +321,5 @@ const styles = StyleSheet.create({
   },
   tabBadgeText: { color: "#ffffff", fontSize: 11, fontWeight: "800" },
   tabButton: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 52 },
-  body: { flex: 1, backgroundColor: "#ffffff" },
+  body: { flex: 1, backgroundColor: COLORS.page },
 });

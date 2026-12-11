@@ -39,7 +39,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, variant =
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.45)", alignItems: "center", justifyContent: "center", padding: 16 },
-  dialog: { width: "100%", maxWidth: 420, backgroundColor: "#ffffff", borderRadius: 14, padding: 22 },
+  dialog: { width: "100%", maxWidth: 420, backgroundColor: "#ffffff", borderRadius: 18, padding: 22, shadowColor: "#0f172a", shadowOpacity: 0.16, shadowRadius: 24, elevation: 8 },
   title: { fontSize: 20, fontWeight: "800", color: COLORS.navy },
   message: { fontSize: 16, lineHeight: 23, color: COLORS.text, marginTop: 10 },
   actions: { flexDirection: "row", gap: 12, marginTop: 22 },

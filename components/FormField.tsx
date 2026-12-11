@@ -19,7 +19,7 @@ interface FormFieldProps extends Omit<TextInputProps, "style" | "onFocus" | "onB
   highlighted?: boolean;
 }
 
-/** Uppercase label + input + optional error, matching the app's form style. */
+/** Title-case label with a clean white input and optional error. */
 export function FormField({ label, required, error, readOnly, onInputFocus, onInputBlur, password, highlighted, ...inputProps }: FormFieldProps) {
   const inputRef = useRef<TextInput>(null);
   const [revealed, setRevealed] = useState(false);
@@ -63,9 +63,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: "700",
-    color: COLORS.muted,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
+    color: COLORS.text,
     marginBottom: 6,
   },
   required: { color: COLORS.danger },

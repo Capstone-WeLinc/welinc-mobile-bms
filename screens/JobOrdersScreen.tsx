@@ -98,7 +98,11 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
         <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[COLORS.navy, COLORS.gold]} tintColor={COLORS.navy} />
       }
     >
-      <MobilePageHeader title="Job Orders" subtitle="View and manage your assigned bookings and delivery tasks." />
+      <MobilePageHeader
+        title="Job Orders"
+        subtitle="View and manage your assigned bookings and delivery tasks."
+        horizontalBleed={18}
+      />
 
       <JobOrderFilters status={status} onStatusChange={setStatus} date={date} onDateChange={setDate} resultCount={visible.length} />
 
@@ -116,8 +120,8 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: "#ffffff" },
-  content: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36 },
+  scroll: { flex: 1, backgroundColor: COLORS.page },
+  content: { paddingHorizontal: 18, paddingTop: 0, paddingBottom: 36 },
   empty: {
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -126,5 +130,5 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     alignItems: "center",
   },
-  emptyText: { color: COLORS.muted, fontSize: 16 },
+  emptyText: { color: COLORS.text, fontSize: 16 },
 });
