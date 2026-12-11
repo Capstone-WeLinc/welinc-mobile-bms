@@ -16,7 +16,13 @@ import { COLORS } from "../constants/colors";
 import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
 import { getAddOns } from "../services/AddOnCatalog";
 import { ADD_ON_PAYMENTS, PAYMENT_METHODS, toPaymentMethod } from "../seeders/payments";
-import type { AddOnPayment, JobOrder, PaymentMethod, PostServiceRecord } from "../types/bms";
+import {
+  MAX_POST_SERVICE_ADD_ON_UNITS,
+  type AddOnPayment,
+  type JobOrder,
+  type PaymentMethod,
+  type PostServiceRecord,
+} from "../types/bms";
 import { formatPeso, getPaymentBreakdown } from "../utils/money";
 
 type FieldKey = "arrival" | "odometer" | "notes" | "issue";
@@ -142,26 +148,38 @@ export function PostServiceFormScreen({
     return () => sub.remove();
   }, [onBack]);
 
-  const bookingTotal = jobOrder.charges.reduce((sum, line) => sum + line.amount, 0);
+  const bookingTotalCents = jobOrder.charges.reduce(
+    (sum, line) => sum + Math.round(line.amount * 100),
+    0,
+  );
   const addOns = getAddOns();
-  const addOnsTotal = addOns.filter((a) => addOnKeys.includes(a.key)).reduce((sum, a) => sum + a.price, 0);
-  const payment = getPaymentBreakdown(bookingTotal + addOnsTotal, jobOrder.downPayment);
+  const addOnQuantities = new Map<string, number>();
+  for (const key of addOnKeys) {
+    addOnQuantities.set(key, (addOnQuantities.get(key) ?? 0) + 1);
+  }
+  const addOnsTotalCents = addOns.reduce(
+    (sum, addOn) =>
+      sum + Math.round(addOn.price * 100) * (addOnQuantities.get(addOn.key) ?? 0),
+    0,
+  );
+  const addOnsTotal = addOnsTotalCents / 100;
+  const payment = getPaymentBreakdown(
+    (bookingTotalCents + addOnsTotalCents) / 100,
+    jobOrder.downPayment,
+  );
   const peso = (amount: number) => formatPeso(amount, { alwaysShowCents: true });
   const arrivalTime = toTime24(hour, minute, period);
   const timeTouched = hour !== "" || minute !== "";
   const odometerText = odometerInput.trim();
   const odometerKm = odometerText ? Number(odometerText) : null;
-  const requiresOdometer = Boolean(jobOrder.vehicleId?.trim());
   const odometerValid = odometerKm === null
-    ? !requiresOdometer
+    ? true
     : /^\d+(?:\.\d{1,2})?$/.test(odometerText) && Number.isFinite(odometerKm) && odometerKm >= 0 && odometerKm <= 9999999999.99;
 
   const errors = {
     serviceCompleted: !serviceCompleted ? "This field is required" : null,
     arrivalTime: !arrivalTime ? (timeTouched ? "Enter a valid time, e.g. 2:30 PM" : "This field is required") : null,
-    odometerKm: !odometerValid
-      ? requiresOdometer && !odometerText ? "Enter the closing odometer reading" : "Enter a valid odometer reading"
-      : null,
+    odometerKm: !odometerValid ? "Enter a valid odometer reading" : null,
     issueDetails: issueReported && !issueDetails.trim() ? "Please describe the issue" : null,
     paymentMethod: !paymentMethod ? "This field is required" : null,
     addOnPayment: addOnKeys.length > 0 && !addOnPayment ? "Select how the add-ons were paid" : null,
@@ -169,8 +187,25 @@ export function PostServiceFormScreen({
   };
   const hasErrors = Object.values(errors).some(Boolean);
 
-  const toggleAddOn = (key: string) =>
-    setAddOnKeys((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
+  const toggleAddOn = (key: string) => {
+    setAddOnKeys((current) => {
+      if (current.includes(key)) return current.filter((item) => item !== key);
+      if (current.length >= MAX_POST_SERVICE_ADD_ON_UNITS) return current;
+      return [...current, key];
+    });
+  };
+
+  const changeAddOnQuantity = (key: string, delta: -1 | 1) => {
+    setAddOnKeys((current) => {
+      const quantity = current.filter((item) => item === key).length;
+      if (delta > 0) {
+        return current.length >= MAX_POST_SERVICE_ADD_ON_UNITS ? current : [...current, key];
+      }
+      if (quantity <= 1) return current.filter((item) => item !== key);
+      const lastIndex = current.lastIndexOf(key);
+      return current.filter((item, index) => item !== key || index !== lastIndex);
+    });
+  };
 
   const submit = async () => {
     if (readOnly) return;
@@ -350,7 +385,7 @@ export function PostServiceFormScreen({
         </View>
 
         <View onLayout={(e) => (fieldY.current.odometer = e.nativeEvent.layout.y)}>
-          <FieldLabel required={requiresOdometer}>Closing odometer (km)</FieldLabel>
+          <FieldLabel>Closing odometer (km) (optional)</FieldLabel>
           <TextInput
             style={[styles.odometerInput, triedSubmit && errors.odometerKm && styles.inputError]}
             value={odometerInput}
@@ -363,7 +398,7 @@ export function PostServiceFormScreen({
             {...focusProps("odometer")}
           />
           <Text style={styles.hint}>
-            {requiresOdometer ? "Required for the assigned vehicle." : "Optional when no BMS fleet vehicle is assigned."}
+            Enter the dashboard reading if available.
           </Text>
           {triedSubmit && errors.odometerKm ? <Text style={styles.errorText}>{errors.odometerKm}</Text> : null}
         </View>
@@ -372,24 +407,70 @@ export function PostServiceFormScreen({
         <FieldLabel>Add-ons</FieldLabel>
         <View style={styles.addOns}>
           {addOns.map((addOn) => {
-            const checked = addOnKeys.includes(addOn.key);
+            const quantity = addOnQuantities.get(addOn.key) ?? 0;
+            const checked = quantity > 0;
+            const selectionDisabled =
+              !checked && addOnKeys.length >= MAX_POST_SERVICE_ADD_ON_UNITS;
+            const displayedQuantity = quantity || 1;
             return (
-              <TouchableOpacity
+              <View
                 key={addOn.key}
                 style={[styles.addOnRow, checked && styles.addOnRowChecked]}
-                onPress={() => toggleAddOn(addOn.key)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-                accessibilityLabel={`${addOn.label}, ${formatPeso(addOn.price)}`}
               >
-                <Checkbox checked={checked} />
-                <Text style={styles.addOnLabel}>{addOn.label}</Text>
-                <Text style={styles.addOnPrice}>{formatPeso(addOn.price, { alwaysShowCents: true })}</Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.addOnSelect}
+                  onPress={() => toggleAddOn(addOn.key)}
+                  disabled={selectionDisabled}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked, disabled: selectionDisabled }}
+                  accessibilityLabel={`${addOn.label}, ${formatPeso(addOn.price, { alwaysShowCents: true })} per item`}
+                >
+                  <Checkbox checked={checked} />
+                  <Text style={styles.addOnLabel}>{addOn.label}</Text>
+                </TouchableOpacity>
+                {checked ? (
+                  <View style={styles.addOnQuantity}>
+                    <TouchableOpacity
+                      style={styles.addOnQuantityButton}
+                      onPress={() => changeAddOnQuantity(addOn.key, -1)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Decrease ${addOn.label} quantity`}
+                    >
+                      <Text style={styles.addOnQuantityAdjust}>−</Text>
+                    </TouchableOpacity>
+                    <Text
+                      style={styles.addOnQuantityValue}
+                      accessibilityLabel={`${quantity} ${addOn.label}`}
+                    >
+                      {quantity}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.addOnQuantityButton}
+                      onPress={() => changeAddOnQuantity(addOn.key, 1)}
+                      disabled={addOnKeys.length >= MAX_POST_SERVICE_ADD_ON_UNITS}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: addOnKeys.length >= MAX_POST_SERVICE_ADD_ON_UNITS,
+                      }}
+                      accessibilityLabel={`Increase ${addOn.label} quantity`}
+                    >
+                      <Text style={styles.addOnQuantityAdjust}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+                <Text style={styles.addOnPrice}>
+                  {formatPeso(
+                    (Math.round(addOn.price * 100) * displayedQuantity) / 100,
+                    { alwaysShowCents: true },
+                  )}
+                </Text>
+              </View>
             );
           })}
         </View>
-        <Text style={styles.hint}>Select only materials availed during the trip. Booking materials are not changed.</Text>
+        <Text style={styles.hint}>
+          Select only materials availed during the trip. Booking materials are not changed. Up to 50 total units.
+        </Text>
 
         {/* Payment */}
         <FieldLabel required>Payment method</FieldLabel>
@@ -634,7 +715,35 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   addOnRowChecked: { borderColor: COLORS.navy, borderWidth: 1.5, backgroundColor: "#f7f8fc" },
+  addOnSelect: {
+    flex: 1,
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   addOnLabel: { flex: 1, fontSize: 16, color: COLORS.text },
+  addOnQuantity: {
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 8,
+  },
+  addOnQuantityButton: {
+    width: 32,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addOnQuantityAdjust: { fontSize: 18, color: COLORS.navy },
+  addOnQuantityValue: {
+    minWidth: 24,
+    textAlign: "center",
+    fontSize: 15,
+    color: COLORS.text,
+  },
   addOnPrice: { fontSize: 16, fontWeight: "800", color: COLORS.text },
   hint: { fontSize: 13, lineHeight: 19, color: COLORS.text, marginTop: 10 },
 

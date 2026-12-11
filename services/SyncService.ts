@@ -5,7 +5,11 @@ import { addOnKeyFor, addOnName, loadCachedAddOns, refreshAddOns } from "./AddOn
 import { fromWebAddOnPayment, fromWebPaymentMethod } from "../seeders/payments";
 import { JobOrderRepository } from "../repositories/JobOrderRepository";
 import { PostServiceRepository } from "../repositories/PostServiceRepository";
-import type { JobOrder, PostServiceRecord } from "../types/bms";
+import {
+  MAX_POST_SERVICE_ADD_ON_UNITS,
+  type JobOrder,
+  type PostServiceRecord,
+} from "../types/bms";
 import { authService, getApiErrorMessage } from "./AuthService";
 import { SessionExpiredError } from "./mobileAuthRefresh";
 import { logHandled } from "../utils/log";
@@ -46,6 +50,7 @@ type PostServiceStatus = {
 type ServerPostService = {
   bookingUuid?: string; postServiceStatus?: string; status?: string; arrivalTime?: string | null;
   additionalMaterials?: string[]; completionNotes?: string | null; issueReported?: boolean; issueDetails?: string | null;
+  addOnItems?: Array<{ name: string; price?: number; quantity?: number }>;
   reportedPaymentMethod?: string | null; reportedAddOnPayment?: string | null; version?: string | null;
   reportedOdometerKm?: number | null;
   /** Spec bms/0039: whether the service was marked done (the status no longer says so). */
@@ -103,7 +108,21 @@ function toTime24(value: string | null | undefined, fallback: string): string {
 
 /** The office's version of a record, in the app's fields. What the server doesn't hold keeps the phone's value. */
 function fromServer(current: ServerPostService, local: PostServiceRecord): PostServiceRecord {
-  const addOnKeys = (current.additionalMaterials ?? []).map(addOnKeyFor);
+  let totalUnits = 0;
+  const addOnKeys = current.addOnItems?.length
+    ? current.addOnItems.flatMap((item) => {
+        const quantity = item.quantity ?? 1;
+        if (
+          !Number.isSafeInteger(quantity) ||
+          quantity <= 0 ||
+          totalUnits + quantity > MAX_POST_SERVICE_ADD_ON_UNITS
+        ) {
+          throw new Error(`Invalid add-on quantity returned for ${item.name}`);
+        }
+        totalUnits += quantity;
+        return Array.from({ length: quantity }, () => addOnKeyFor(item.name));
+      })
+    : (current.additionalMaterials ?? []).map(addOnKeyFor);
   return {
     ...local,
     // An open record shows Pending Review whether or not the service was done (spec bms/0039)
