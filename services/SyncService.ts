@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance } from "axios";
 
-import { clearDatabase, getDatabase } from "../database/database";
+import { clearDatabase, getDatabase, withExclusiveTransaction } from "../database/database";
 import { addOnKeyFor, addOnName, loadCachedAddOns, refreshAddOns } from "./AddOnCatalog";
 import { fromWebAddOnPayment, fromWebPaymentMethod } from "../seeders/payments";
 import { JobOrderRepository } from "../repositories/JobOrderRepository";
@@ -298,7 +298,7 @@ class SyncService {
 
     // 3. Replace the snapshot.
     const syncedAt = new Date().toISOString();
-    await db.withExclusiveTransactionAsync(async (txn) => {
+    await withExclusiveTransaction(db, async (txn) => {
       await new JobOrderRepository(txn).reconcileSnapshot(jobOrders, syncedAt);
       await txn.runAsync(
         `INSERT INTO sync_metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,

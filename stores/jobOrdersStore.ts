@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { create } from "zustand";
 
-import { getDatabase } from "../database/database";
+import { getDatabase, withExclusiveTransaction } from "../database/database";
 import { getSeederJobOrders } from "../seeders/jobOrders";
 import { JobOrderRepository } from "../repositories/JobOrderRepository";
 import { PostServiceRepository } from "../repositories/PostServiceRepository";
@@ -49,7 +49,7 @@ export const useJobOrdersStore = create<JobOrdersState>((set, get) => ({
 
     if (USE_SEEDER_AUTH) {
       // Seeder accounts have no server data; show the seeder job orders instead.
-      await db.withExclusiveTransactionAsync(async (txn) => {
+      await withExclusiveTransaction(db, async (txn) => {
         await new JobOrderRepository(txn).reconcileSnapshot(getSeederJobOrders());
       });
     } else {

@@ -1,6 +1,7 @@
 import type { AxiosInstance } from "axios";
 import type { SQLiteDatabase } from "expo-sqlite";
 
+import { withExclusiveTransaction } from "../database/database";
 import { ADD_ONS } from "../seeders/addOns";
 import type { AddOn } from "../types/bms";
 import { logHandled } from "../utils/log";
@@ -64,7 +65,7 @@ export async function refreshAddOns(api: AxiosInstance, db: SQLiteDatabase): Pro
     const { data } = await api.get<unknown>(PATH);
     const list = fromCatalog(data);
     if (!list.length) return;
-    await db.withExclusiveTransactionAsync(async (txn) => {
+    await withExclusiveTransaction(db, async (txn) => {
       await txn.runAsync("DELETE FROM add_ons");
       for (const [index, addOn] of list.entries()) {
         await txn.runAsync("INSERT INTO add_ons (key, label, price, sortOrder) VALUES (?, ?, ?, ?)", addOn.key, addOn.label, addOn.price, index);

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import { getDatabase } from "../database/database";
+import { getDatabase, withExclusiveTransaction } from "../database/database";
 import { getSeederNotifications } from "../seeders/notifications";
 import { NotificationRepository } from "../repositories/NotificationRepository";
 import { fetchAccountNotifications } from "../services/AccountNotificationsService";
@@ -41,7 +41,7 @@ async function syncForUser(user: TeamMember): Promise<void> {
   const db = await getDatabase();
   if (USE_SEEDER_AUTH) {
     const incoming = seederNotificationsFor(user);
-    await db.withExclusiveTransactionAsync(async (txn) => {
+    await withExclusiveTransaction(db, async (txn) => {
       await new NotificationRepository(txn).reconcileForUser(user.id, incoming);
     });
     return;
@@ -60,7 +60,7 @@ async function syncForUser(user: TeamMember): Promise<void> {
   if (bms.status === "rejected") logHandled("[Notifications] Job order notifications unavailable; keeping the saved ones", bms.reason);
   const local = buildJobOrderNotices(user, jobOrders);
 
-  await db.withExclusiveTransactionAsync(async (txn) => {
+  await withExclusiveTransaction(db, async (txn) => {
     const sources = new NotificationRepository(txn);
     if (account.status === "fulfilled") await sources.reconcileSource(user.id, "account-", account.value);
     if (bms.status === "fulfilled") await sources.reconcileSource(user.id, "bms-", bms.value);
