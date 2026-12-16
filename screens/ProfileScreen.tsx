@@ -9,6 +9,7 @@ import { MobilePageHeader } from "../components/MobilePageHeader";
 import { PhoneField } from "../components/PhoneField";
 import { COLORS } from "../constants/colors";
 import { useKeyboardAwareScroll } from "../hooks/useKeyboardAwareScroll";
+import { AvailabilityScreen, LeaveRequestScreen } from "./AvailabilityScreen";
 import { fetchCrewProfile, saveEmergencyContact, submitLicenseRenewal, type CrewProfile } from "../services/CrewProfileService";
 import { useCurrentUser, useUserStore } from "../stores/userStore";
 import type { ProfileField, TeamMember } from "../types/bms";
@@ -73,7 +74,7 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
   const fieldFocus = { onInputFocus: keyboard.onInputFocus, onInputBlur: keyboard.onInputBlur };
 
   const [confirm, setConfirm] = useState<"logOut" | "delete" | null>(null);
-  const [profileView, setProfileView] = useState<"summary" | "personal" | "password" | "emergency" | "license">("summary");
+  const [profileView, setProfileView] = useState<"summary" | "personal" | "password" | "emergency" | "license" | "availability" | "leave">("summary");
   const [deletionMessage, setDeletionMessage] = useState<Message>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [crewProfile, setCrewProfile] = useState<CrewProfile | null>(null);
@@ -383,6 +384,14 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
 
   const closeProfileView = () => setProfileView("summary");
 
+  if (profileView === "availability") {
+    return <AvailabilityScreen onBack={closeProfileView} />;
+  }
+
+  if (profileView === "leave") {
+    return <LeaveRequestScreen onBack={closeProfileView} />;
+  }
+
   if (profileView === "personal") {
     return (
       <View style={styles.flex}>
@@ -520,9 +529,13 @@ export function ProfileScreen({ focusField = null, onBackToNotifications }: Prof
           <SettingRow title="Password and security" caption="Change your password" onPress={() => setProfileView("password")} />
         </View>
 
-        <Text style={styles.sectionTitle}>BMS information</Text>
+        <Text style={styles.sectionTitle}>BMS Information</Text>
         <View style={styles.settingsCard}>
           <SettingRow title="Emergency contact" caption={ownCrewProfile?.emergencyName || (crewProfileLoading ? "Loading…" : "View contact details")} onPress={() => setProfileView("emergency")} />
+          <View style={styles.rowDivider} />
+          <SettingRow title="Availability" caption="Manage your work availability" onPress={() => setProfileView("availability")} />
+          <View style={styles.rowDivider} />
+          <SettingRow title="File a Leave" caption="Submit a leave request" onPress={() => setProfileView("leave")} />
           {user.role === "driver" ? (
             <>
               <View style={styles.rowDivider} />
@@ -550,7 +563,7 @@ function SettingRow({ title, caption, danger = false, onPress }: { title: string
     <TouchableOpacity accessibilityRole="button" onPress={onPress} style={styles.settingRow} activeOpacity={0.75}>
       <View style={styles.settingText}>
         <Text style={[styles.settingTitle, danger && styles.settingTitleDanger]}>{title}</Text>
-        <Text numberOfLines={1} style={styles.settingCaption}>{caption}</Text>
+        <Text style={styles.settingCaption}>{caption}</Text>
       </View>
       <ChevronIcon size={18} color={danger ? COLORS.danger : "#94a3b8"} />
     </TouchableOpacity>
@@ -614,11 +627,11 @@ const styles = StyleSheet.create({
   rolePillText: { fontSize: 13, fontWeight: "800", color: COLORS.navy, letterSpacing: 0.8 },
   sectionTitle: { marginTop: 8, marginBottom: 8, color: "#334155", fontSize: 14, fontWeight: "800" },
   settingsCard: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 14, backgroundColor: "#ffffff", overflow: "hidden" },
-  settingRow: { minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
+  settingRow: { minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10 },
   settingText: { flex: 1, minWidth: 0 },
   settingTitle: { color: COLORS.text, fontSize: 15, fontWeight: "700" },
   settingTitleDanger: { color: COLORS.danger },
-  settingCaption: { marginTop: 3, color: COLORS.muted, fontSize: 13 },
+  settingCaption: { marginTop: 3, color: COLORS.muted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
   rowDivider: { height: 1, marginLeft: 16, backgroundColor: "#edf0f5" },
   infoList: { alignSelf: "stretch", marginTop: 18, borderTopWidth: 1, borderTopColor: COLORS.border },
   infoRow: {

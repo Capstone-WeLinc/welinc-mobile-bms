@@ -7,7 +7,6 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import {
   BellIcon,
-  ClockIcon,
   DocumentIcon,
   HomeIcon,
   ListIcon,
@@ -15,7 +14,6 @@ import {
 } from "./components/BmsIcons";
 import { ShellTabBar } from "./components/ShellTabBar";
 import { HomeScreen } from "./screens/HomeScreen";
-import { AvailabilityScreen } from "./screens/AvailabilityScreen";
 import { JobOrdersScreen } from "./screens/JobOrdersScreen";
 import { NotificationsScreen } from "./screens/NotificationsScreen";
 import { PostServiceScreen } from "./screens/PostServiceScreen";
@@ -34,7 +32,7 @@ import { useUserStore } from "./stores/userStore";
 import { useNotificationsStore, useUnreadCount } from "./stores/notificationsStore";
 import type { ProfileField } from "./types/bms";
 
-type TabKey = "home" | "availability" | "job-orders" | "forms" | "notifications" | "profile";
+type TabKey = "home" | "job-orders" | "forms" | "notifications" | "profile";
 
 /** How often the app syncs while it is open and in the foreground (spec bms/0022). */
 const AUTO_REFRESH_MS = 45_000;
@@ -47,10 +45,9 @@ const TABS: Array<{
   Icon: (props: { color: string; size?: number }) => ReactElement;
 }> = [
   { key: "home", label: "Home", Icon: HomeIcon },
-  { key: "availability", label: "Availability", Icon: ClockIcon },
   { key: "job-orders", label: "Job Orders", Icon: ListIcon },
   { key: "forms", label: "Post Service", labelLines: 2, Icon: DocumentIcon },
-  { key: "notifications", label: "Notifications", labelFontSize: 9.5, Icon: BellIcon },
+  { key: "notifications", label: "Notifications", Icon: BellIcon },
   { key: "profile", label: "Profile", Icon: ProfileIcon },
 ];
 
@@ -77,35 +74,49 @@ export default function App() {
   const [databaseError, setDatabaseError] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(true);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [loadedDataUserId, setLoadedDataUserId] = useState<string | null>(null);
 
-  // Load the signed-in user's data from SQLite. Notifications are built from job orders, so they load after.
+  // Load local data in order: availability may write while the job-order sync owns an exclusive transaction.
   useEffect(() => {
     if (restoring || databaseError) return;
+    let active = true;
     if (!user) {
+      setLoadedDataUserId(null);
       void loadNotificationsFor(null);
-      return;
+      return () => {
+        active = false;
+      };
     }
+    setLoadedDataUserId(null);
     (async () => {
-      await Promise.all([refreshJobOrders(), loadAvailabilityFor(user.id)]);
+      await refreshJobOrders();
+      await loadAvailabilityFor(user.id);
       await loadNotificationsFor(user);
-    })().catch((error) => console.error("[App] Failed to load local data", error));
+    })()
+      .catch((error) => console.error("[App] Failed to load local data", error))
+      .finally(() => {
+        if (active) setLoadedDataUserId(user.id);
+      });
+    return () => {
+      active = false;
+    };
   }, [user, restoring, databaseError, refreshJobOrders, loadAvailabilityFor, loadNotificationsFor]);
 
   // Sync again whenever the app comes back to the foreground (e.g. after the driver regains signal).
   // The notifications refresh syncs job orders first, then the notices about them (spec bms/0023).
   useEffect(() => {
-    if (!user || restoring || databaseError) return;
+    if (!user || loadedDataUserId !== user.id || restoring || databaseError) return;
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void refreshAll();
     });
     return () => subscription.remove();
-  }, [user, restoring, databaseError, refreshAll]);
+  }, [user, loadedDataUserId, restoring, databaseError, refreshAll]);
 
   // Spec bms/0022: send waiting forms as soon as the phone is online again (mobile data or Wi-Fi),
   // and refresh every 45 seconds while the app is open, so new job orders and their notifications
   // show up almost live. Seeder accounts have no server, so neither runs for them.
   useEffect(() => {
-    if (!user || restoring || databaseError || USE_SEEDER_AUTH) return;
+    if (!user || loadedDataUserId !== user.id || restoring || databaseError || USE_SEEDER_AUTH) return;
     let wasOnline: boolean | null = null;
     const unsubscribe = NetInfo.addEventListener((state) => {
       const online = state.isConnected === true && state.isInternetReachable !== false;
@@ -127,7 +138,7 @@ export default function App() {
       appState.remove();
       stopTimer();
     };
-  }, [user, restoring, databaseError, refreshAll]);
+  }, [user, loadedDataUserId, restoring, databaseError, refreshAll]);
 
   // Open the local SQLite database, and sign back in automatically if a session was saved on this phone.
   useEffect(() => {
@@ -239,8 +250,6 @@ export default function App() {
               user={user}
               onOpenBooking={(jobOrder) => openJobOrderIn("job-orders", jobOrder.id)}
             />
-          ) : activeTab === "availability" ? (
-            <AvailabilityScreen key={navKey} />
           ) : activeTab === "job-orders" ? (
             <JobOrdersScreen
               key={navKey}

@@ -23,6 +23,12 @@ import type { JobOrder, LeaveRequest, LeaveRequestRecord, LeaveType, Weekday, We
 import { formatLongDate, formatShortDate, formatTime12h, inclusiveDayCount } from "../utils/dates";
 import { logHandled } from "../utils/log";
 
+type AvailabilitySection = "availability" | "leave";
+
+type AvailabilityScreenProps = {
+  onBack?: () => void;
+};
+
 function FieldLabel({ children, required = false }: { children: string; required?: boolean }) {
   return (
     <Text style={styles.fieldLabel}>
@@ -95,7 +101,7 @@ function AffectedTrips({ trips }: { trips: JobOrder[] }) {
   );
 }
 
-export function AvailabilityScreen() {
+function AvailabilityContent({ section, onBack }: AvailabilityScreenProps & { section: AvailabilitySection }) {
   // Weekly availability
   const user = useCurrentUser();
   const jobOrders = useMyJobOrders();
@@ -264,12 +270,13 @@ export function AvailabilityScreen() {
         }
       >
         <MobilePageHeader
-          title="Set Availability"
-          subtitle="Choose the days and times you're available for assignments."
+          title={section === "availability" ? "Availability" : "File a Leave"}
+          subtitle={section === "availability" ? "Choose the days and times you're available for assignments." : "Submit a leave request for administrator approval."}
           horizontalBleed={18}
+          onBack={onBack}
         />
 
-        {/* Weekly availability */}
+        {section === "availability" ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Weekly Availability</Text>
           <Text style={styles.cardSubtitle}>
@@ -312,8 +319,10 @@ export function AvailabilityScreen() {
             </TouchableOpacity>
           </View>
         </View>
+        ) : null}
 
-        {/* File a leave */}
+        {section === "leave" ? (
+        <>
         <View style={styles.card}>
           <Text style={styles.cardTitle}>File a Leave</Text>
           <Text style={styles.cardSubtitle}>Your request will be sent to the administrator for approval.</Text>
@@ -437,6 +446,8 @@ export function AvailabilityScreen() {
             </View>
           )}
         </View>
+        </>
+        ) : null}
       </ScrollView>
 
       <OptionPickerModal
@@ -464,6 +475,14 @@ export function AvailabilityScreen() {
       />
     </View>
   );
+}
+
+export function AvailabilityScreen(props: AvailabilityScreenProps) {
+  return <AvailabilityContent section="availability" {...props} />;
+}
+
+export function LeaveRequestScreen(props: AvailabilityScreenProps) {
+  return <AvailabilityContent section="leave" {...props} />;
 }
 
 const styles = StyleSheet.create({

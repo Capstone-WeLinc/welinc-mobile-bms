@@ -3,6 +3,19 @@ import * as SQLite from "expo-sqlite";
 import { CREATE_TABLES_SQL, DATABASE_NAME, DATABASE_VERSION, POST_SERVICE_RECORDS_COLUMNS_SQL } from "./tables";
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let exclusiveTransactionQueue: Promise<void> = Promise.resolve();
+
+/** Serialize exclusive transactions because Expo runs each on a separate SQLite connection. */
+export function withExclusiveTransaction(
+  database: SQLite.SQLiteDatabase,
+  task: (transaction: SQLite.SQLiteDatabase) => Promise<void>,
+): Promise<void> {
+  const transaction = exclusiveTransactionQueue.then(() =>
+    database.withExclusiveTransactionAsync(async (txn) => task(txn)),
+  );
+  exclusiveTransactionQueue = transaction.catch(() => undefined);
+  return transaction;
+}
 
 async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
   try {
@@ -191,7 +204,7 @@ export async function clearDatabase(): Promise<void> {
   const db = await getDatabase();
 
   try {
-    await db.withExclusiveTransactionAsync(async (transaction) => {
+    await withExclusiveTransaction(db, async (transaction) => {
       await transaction.runAsync("DELETE FROM notifications");
       await transaction.runAsync("DELETE FROM leave_requests");
       await transaction.runAsync("DELETE FROM weekly_availability");

@@ -45,6 +45,14 @@ function isLoopbackApiBaseUrl(value: string): boolean {
   }
 }
 
+function getApiHostname(value: string): string | null {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return null;
+  }
+}
+
 function isLocalNetworkHost(host: string): boolean {
   if (host === "localhost" || host.endsWith(".local")) return true;
   const octets = host.split(".").map(Number);
@@ -61,8 +69,19 @@ function resolveApiBaseUrl(): string {
   const expoDevelopmentApiBaseUrl = getExpoDevelopmentApiBaseUrl();
 
   if (configured) {
-    if (expoDevelopmentApiBaseUrl && isLoopbackApiBaseUrl(configured)) {
-      return expoDevelopmentApiBaseUrl;
+    if (expoDevelopmentApiBaseUrl) {
+      if (isLoopbackApiBaseUrl(configured)) return expoDevelopmentApiBaseUrl;
+
+      const configuredHost = getApiHostname(configured);
+      const expoHost = getApiHostname(expoDevelopmentApiBaseUrl);
+      if (
+        configuredHost &&
+        configuredHost !== "10.0.2.2" &&
+        configuredHost !== expoHost &&
+        isLocalNetworkHost(configuredHost)
+      ) {
+        return expoDevelopmentApiBaseUrl;
+      }
     }
     return configured;
   }

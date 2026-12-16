@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
+import { withExclusiveTransaction } from "../database/database";
 import type { LeaveRequestRow, WeeklyAvailabilityRow } from "../database/tables";
 import type { LeaveRequest, LeaveRequestRecord, LeaveRequestStatus, LeaveType, WeeklyAvailability } from "../types/bms";
 
@@ -31,31 +32,33 @@ export class AvailabilityRepository {
     syncPending = true,
   ): Promise<void> {
     try {
-      await this.db.runAsync(
-        `INSERT INTO weekly_availability
-          (userId, monday, tuesday, wednesday, thursday, friday, saturday, sunday, updatedAt, syncPending)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(userId) DO UPDATE SET
-           monday = excluded.monday,
-           tuesday = excluded.tuesday,
-           wednesday = excluded.wednesday,
-           thursday = excluded.thursday,
-           friday = excluded.friday,
-           saturday = excluded.saturday,
-           sunday = excluded.sunday,
-           updatedAt = excluded.updatedAt,
-           syncPending = excluded.syncPending`,
-        userId,
-        a.MONDAY ? 1 : 0,
-        a.TUESDAY ? 1 : 0,
-        a.WEDNESDAY ? 1 : 0,
-        a.THURSDAY ? 1 : 0,
-        a.FRIDAY ? 1 : 0,
-        a.SATURDAY ? 1 : 0,
-        a.SUNDAY ? 1 : 0,
-        updatedAt,
-        syncPending ? 1 : 0,
-      );
+      await withExclusiveTransaction(this.db, async (transaction) => {
+        await transaction.runAsync(
+          `INSERT INTO weekly_availability
+            (userId, monday, tuesday, wednesday, thursday, friday, saturday, sunday, updatedAt, syncPending)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(userId) DO UPDATE SET
+             monday = excluded.monday,
+             tuesday = excluded.tuesday,
+             wednesday = excluded.wednesday,
+             thursday = excluded.thursday,
+             friday = excluded.friday,
+             saturday = excluded.saturday,
+             sunday = excluded.sunday,
+             updatedAt = excluded.updatedAt,
+             syncPending = excluded.syncPending`,
+          userId,
+          a.MONDAY ? 1 : 0,
+          a.TUESDAY ? 1 : 0,
+          a.WEDNESDAY ? 1 : 0,
+          a.THURSDAY ? 1 : 0,
+          a.FRIDAY ? 1 : 0,
+          a.SATURDAY ? 1 : 0,
+          a.SUNDAY ? 1 : 0,
+          updatedAt,
+          syncPending ? 1 : 0,
+        );
+      });
     } catch (error) {
       console.error(`[SQLite] Failed to save weekly availability for ${userId}`, error);
       throw error;
@@ -80,11 +83,15 @@ export class AvailabilityRepository {
   }
 
   async markWeeklySynced(userId: string): Promise<void> {
-    await this.db.runAsync("UPDATE weekly_availability SET syncPending = 0 WHERE userId = ?", userId);
+    await withExclusiveTransaction(this.db, async (transaction) => {
+      await transaction.runAsync("UPDATE weekly_availability SET syncPending = 0 WHERE userId = ?", userId);
+    });
   }
 
   async deleteWeekly(userId: string): Promise<void> {
-    await this.db.runAsync("DELETE FROM weekly_availability WHERE userId = ?", userId);
+    await withExclusiveTransaction(this.db, async (transaction) => {
+      await transaction.runAsync("DELETE FROM weekly_availability WHERE userId = ?", userId);
+    });
   }
 
   /** The user's leave requests, oldest first. */
@@ -107,48 +114,52 @@ export class AvailabilityRepository {
   }
 
   async upsertServerLeaveRequest(userId: string, request: LeaveRequestRecord): Promise<void> {
-    await this.db.runAsync(
-      `INSERT INTO leave_requests
-        (id, userId, leaveType, startDate, endDate, reason, submittedAt, syncPending, status, decisionReason)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         userId = excluded.userId,
-         leaveType = excluded.leaveType,
-         startDate = excluded.startDate,
-         endDate = excluded.endDate,
-         reason = excluded.reason,
-         submittedAt = excluded.submittedAt,
-         syncPending = 0,
-         status = excluded.status,
-         decisionReason = excluded.decisionReason`,
-      request.id,
-      userId,
-      request.leaveType,
-      request.startDate,
-      request.endDate,
-      request.reason,
-      request.submittedAt,
-      request.status,
-      request.decisionReason,
-    );
+    await withExclusiveTransaction(this.db, async (transaction) => {
+      await transaction.runAsync(
+        `INSERT INTO leave_requests
+          (id, userId, leaveType, startDate, endDate, reason, submittedAt, syncPending, status, decisionReason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           userId = excluded.userId,
+           leaveType = excluded.leaveType,
+           startDate = excluded.startDate,
+           endDate = excluded.endDate,
+           reason = excluded.reason,
+           submittedAt = excluded.submittedAt,
+           syncPending = 0,
+           status = excluded.status,
+           decisionReason = excluded.decisionReason`,
+        request.id,
+        userId,
+        request.leaveType,
+        request.startDate,
+        request.endDate,
+        request.reason,
+        request.submittedAt,
+        request.status,
+        request.decisionReason,
+      );
+    });
   }
 
   /** Store a leave request and queue it for upload. Returns the local id. */
   async insertLeaveRequest(userId: string, request: LeaveRequest, syncPending = true, id = randomUuid()): Promise<string> {
     const submittedAt = request.submittedAt ?? new Date().toISOString();
     try {
-      await this.db.runAsync(
-        `INSERT INTO leave_requests (id, userId, leaveType, startDate, endDate, reason, submittedAt, syncPending)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        id,
-        userId,
-        request.leaveType,
-        request.startDate,
-        request.endDate,
-        request.reason,
-        submittedAt,
-        syncPending ? 1 : 0,
-      );
+      await withExclusiveTransaction(this.db, async (transaction) => {
+        await transaction.runAsync(
+          `INSERT INTO leave_requests (id, userId, leaveType, startDate, endDate, reason, submittedAt, syncPending)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          id,
+          userId,
+          request.leaveType,
+          request.startDate,
+          request.endDate,
+          request.reason,
+          submittedAt,
+          syncPending ? 1 : 0,
+        );
+      });
       return id;
     } catch (error) {
       console.error(`[SQLite] Failed to save leave request for ${userId}`, error);
@@ -174,11 +185,15 @@ export class AvailabilityRepository {
   }
 
   async markLeaveSynced(id: string): Promise<void> {
-    await this.db.runAsync("UPDATE leave_requests SET syncPending = 0 WHERE id = ?", id);
+    await withExclusiveTransaction(this.db, async (transaction) => {
+      await transaction.runAsync("UPDATE leave_requests SET syncPending = 0 WHERE id = ?", id);
+    });
   }
 
   async deleteLeaveRequest(id: string): Promise<void> {
-    await this.db.runAsync("DELETE FROM leave_requests WHERE id = ?", id);
+    await withExclusiveTransaction(this.db, async (transaction) => {
+      await transaction.runAsync("DELETE FROM leave_requests WHERE id = ?", id);
+    });
   }
 }
 
