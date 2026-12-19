@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS } from "../constants/colors";
 import type { JobOrder } from "../types/bms";
 import { preTripInspectionService, type PreTripAnswer, type PreTripChecklist } from "../services/PreTripInspectionService";
+import { isServiceDateToday } from "../utils/tripStartEligibility";
 
 type Props = { jobOrder: JobOrder; onBack: () => void };
 
@@ -27,6 +28,7 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
   const [inspectionId, setInspectionId] = useState<string | null>(null);
   const [submittedOutcome, setSubmittedOutcome] = useState<"PASS" | "FAIL" | null>(null);
   const [tripStarted, setTripStarted] = useState(false);
+  const [now, setNow] = useState(() => new Date());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,6 +56,10 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
   }, [jobOrder.id]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const complete = useMemo(
     () => !!checklist && checklist.items.every((item) => {
@@ -62,6 +68,7 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
     }),
     [answers, checklist],
   );
+  const canStartTripToday = isServiceDateToday(jobOrder.date, now);
   const setAnswer = (itemCode: string, passed: boolean) => {
     setAnswers((current) => ({
       ...current,
@@ -97,7 +104,9 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
         setNotice("Inspection recorded. Trip on hold — vehicle defect found. Contact Operations; do not depart.");
         return;
       }
-      setNotice("Inspection passed. Review the result, then tap Start trip when ready.");
+      setNotice(isServiceDateToday(jobOrder.date, new Date())
+        ? "Inspection passed. Review the result, then tap Start trip when ready."
+        : "Inspection passed.");
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to complete the inspection.");
     } finally {
@@ -106,7 +115,7 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
   };
 
   const startTrip = async () => {
-    if (!inspectionId || submitting) return;
+    if (!inspectionId || submitting || !isServiceDateToday(jobOrder.date, new Date())) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -240,9 +249,17 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
               <>
                 {notice ? <Text style={styles.notice} accessibilityRole="alert">{notice}</Text> : null}
                 {!tripStarted ? (
-                  <TouchableOpacity style={[styles.submitButton, submitting && styles.disabledButton]} disabled={submitting} onPress={() => void startTrip()}>
-                    {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Start trip</Text>}
-                  </TouchableOpacity>
+                  <>
+                    {!canStartTripToday ? <Text style={styles.notice}>Trip start is only available on the service date.</Text> : null}
+                    <TouchableOpacity
+                      style={[styles.submitButton, (!canStartTripToday || submitting) && styles.disabledButton]}
+                      disabled={!canStartTripToday || submitting}
+                      onPress={() => void startTrip()}
+                      accessibilityRole="button"
+                    >
+                      {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Start trip</Text>}
+                    </TouchableOpacity>
+                  </>
                 ) : null}
               </>
             ) : null}

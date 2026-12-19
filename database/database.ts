@@ -73,7 +73,20 @@ const MIGRATIONS: Record<number, (db: SQLite.SQLiteDatabase) => Promise<void>> =
   6: migrateToVersion6,
   7: migrateToVersion7,
   8: migrateToVersion8,
+  9: migrateToVersion9,
 };
+
+async function migrateToVersion9(db: SQLite.SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(post_service_records)");
+  if (!columns.some((column) => column.name === "vmmsVehicleId")) {
+    await db.execAsync("ALTER TABLE post_service_records ADD COLUMN vmmsVehicleId TEXT");
+  }
+  if (!columns.some((column) => column.name === "vmmsVehicleIdSnapshotCaptured")) {
+    await db.execAsync(
+      "ALTER TABLE post_service_records ADD COLUMN vmmsVehicleIdSnapshotCaptured INTEGER NOT NULL DEFAULT 0 CHECK (vmmsVehicleIdSnapshotCaptured IN (0, 1))",
+    );
+  }
+}
 
 async function migrateToVersion8(db: SQLite.SQLiteDatabase): Promise<void> {
   const jobOrderColumns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(job_orders)");

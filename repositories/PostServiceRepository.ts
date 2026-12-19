@@ -30,8 +30,9 @@ export class PostServiceRepository {
       await this.db.runAsync(
         `INSERT INTO post_service_records
           (jobOrderId, serviceCompleted, arrivalTime, addOnKeys, paymentMethod, addOnPayment,
-           completionNotes, issueReported, issueDetails, odometerKm, submittedAt, syncPending, syncBlocked, lastError, baseVersion)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, NULL, ?)
+           completionNotes, issueReported, issueDetails, odometerKm, vmmsVehicleId,
+           vmmsVehicleIdSnapshotCaptured, submittedAt, syncPending, syncBlocked, lastError, baseVersion)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, NULL, ?)
          ON CONFLICT(jobOrderId) DO UPDATE SET
            serviceCompleted = excluded.serviceCompleted,
            arrivalTime = excluded.arrivalTime,
@@ -42,6 +43,8 @@ export class PostServiceRepository {
            issueReported = excluded.issueReported,
            issueDetails = excluded.issueDetails,
            odometerKm = excluded.odometerKm,
+           vmmsVehicleId = excluded.vmmsVehicleId,
+           vmmsVehicleIdSnapshotCaptured = excluded.vmmsVehicleIdSnapshotCaptured,
            submittedAt = excluded.submittedAt,
            syncPending = 1,
            syncBlocked = 0,
@@ -110,7 +113,8 @@ export class PostServiceRepository {
     await this.db.runAsync(
       `UPDATE post_service_records SET
          serviceCompleted = ?, arrivalTime = ?, addOnKeys = ?, paymentMethod = ?, addOnPayment = ?,
-         completionNotes = ?, issueReported = ?, issueDetails = ?, odometerKm = ?, submittedAt = ?,
+         completionNotes = ?, issueReported = ?, issueDetails = ?, odometerKm = ?, vmmsVehicleId = ?,
+         vmmsVehicleIdSnapshotCaptured = ?, submittedAt = ?,
          syncPending = 0, syncBlocked = 0, lastError = ?, baseVersion = ?
        WHERE jobOrderId = ? AND submittedAt = ?`,
       ...recordValues(record).slice(1),
@@ -135,6 +139,8 @@ function recordValues(record: PostServiceRecord): Array<string | number | null> 
     record.issueReported ? 1 : 0,
     record.issueDetails,
     record.odometerKm ?? null,
+    record.vmmsVehicleId ?? null,
+    record.vmmsVehicleId === undefined ? 0 : 1,
     record.submittedAt,
   ];
 }
@@ -151,6 +157,7 @@ function toRecord(row: PostServiceRecordRow): PostServiceRecord {
     issueReported: row.issueReported === 1,
     issueDetails: row.issueDetails,
     odometerKm: row.odometerKm ?? null,
+    ...(row.vmmsVehicleIdSnapshotCaptured === 1 ? { vmmsVehicleId: row.vmmsVehicleId } : {}),
     submittedAt: row.submittedAt,
     syncPending: row.syncPending === 1,
     syncBlocked: row.syncBlocked === 1,
