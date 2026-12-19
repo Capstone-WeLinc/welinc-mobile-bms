@@ -227,6 +227,9 @@ export function PostServiceFormScreen({
         issueReported,
         issueDetails: issueReported ? issueDetails.trim() : "",
         odometerKm,
+        vmmsVehicleId: existingRecord?.vmmsVehicleId !== undefined
+          ? existingRecord.vmmsVehicleId
+          : jobOrder.vehicleId ?? null,
         submittedAt: new Date().toISOString(),
       });
     } finally {

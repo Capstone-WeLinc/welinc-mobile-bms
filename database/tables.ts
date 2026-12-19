@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "bms_mobile.db";
-export const DATABASE_VERSION = 8;
+export const DATABASE_VERSION = 9;
 
 // Row shapes as stored in SQLite. Booleans are 0/1 and arrays/objects are JSON text.
 // Repositories convert these to and from the app types in types/bms.ts.
@@ -50,6 +50,8 @@ export interface PostServiceRecordRow {
   issueReported: number;
   issueDetails: string;
   odometerKm: number | null;
+  vmmsVehicleId: string | null;
+  vmmsVehicleIdSnapshotCaptured: number;
   submittedAt: string;
   syncPending: number;
   syncBlocked: number;
@@ -112,6 +114,8 @@ export const POST_SERVICE_RECORDS_COLUMNS_SQL = `
     issueReported INTEGER NOT NULL DEFAULT 0 CHECK (issueReported IN (0, 1)),
     issueDetails TEXT NOT NULL DEFAULT '',
     odometerKm REAL CHECK (odometerKm IS NULL OR odometerKm >= 0),
+    vmmsVehicleId TEXT,
+    vmmsVehicleIdSnapshotCaptured INTEGER NOT NULL DEFAULT 0 CHECK (vmmsVehicleIdSnapshotCaptured IN (0, 1)),
     submittedAt TEXT NOT NULL,
     syncPending INTEGER NOT NULL DEFAULT 1 CHECK (syncPending IN (0, 1)),
     syncBlocked INTEGER NOT NULL DEFAULT 0 CHECK (syncBlocked IN (0, 1)),

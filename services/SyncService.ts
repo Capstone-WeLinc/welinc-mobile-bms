@@ -10,6 +10,7 @@ import {
   type JobOrder,
   type PostServiceRecord,
 } from "../types/bms";
+import { toPostServiceUploadBody } from "./postServiceUpload";
 import { authService, getApiErrorMessage } from "./AuthService";
 import { SessionExpiredError } from "./mobileAuthRefresh";
 import { logHandled } from "../utils/log";
@@ -76,23 +77,6 @@ function errorBody(error: unknown): { status: number; code?: string; current?: S
     status: error.response.status,
     code: typeof data?.code === "string" ? data.code : undefined,
     current: data?.current && typeof data.current === "object" ? (data.current as ServerPostService) : undefined,
-  };
-}
-
-/** The record as the BMS backend expects it. Add-ons are sent by name, the same names the web catalog uses. */
-function toUploadBody(record: PostServiceRecord) {
-  return {
-    serviceCompleted: record.serviceCompleted,
-    arrivalTime: record.arrivalTime,
-    addOns: record.addOnKeys.map(addOnName),
-    paymentMethod: record.paymentMethod,
-    addOnPayment: record.addOnPayment,
-    completionNotes: record.completionNotes,
-    issueReported: record.issueReported,
-    issueDetails: record.issueDetails,
-    odometerKm: record.odometerKm ?? null,
-    submittedAt: record.submittedAt,
-    baseVersion: record.baseVersion ?? null,
   };
 }
 
@@ -241,7 +225,10 @@ class SyncService {
     const uploadErrors: string[] = [];
     for (const record of isDriver ? await records.getPendingRecords() : []) {
       try {
-        const response = await this.api.put<{ version?: unknown }>(postServicePath(record.jobOrderId), toUploadBody(record));
+        const response = await this.api.put<{ version?: unknown }>(
+          postServicePath(record.jobOrderId),
+          toPostServiceUploadBody(record, record.addOnKeys.map(addOnName)),
+        );
         const version = typeof response.data?.version === "string" ? response.data.version : null;
         await records.markSynced(record.jobOrderId, record.submittedAt, version);
       } catch (error) {
