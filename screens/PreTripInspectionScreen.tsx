@@ -167,6 +167,11 @@ export function PreTripInspectionScreen({ jobOrder, onBack }: Props) {
             </View>
             {tripStarted ? <Text style={styles.infoBanner}>A trip start is already recorded for this job order. No new pre-trip inspection is needed.</Text> : null}
             {checklist.openHold ? <Text style={styles.error}>Trip on hold — vehicle defect found. Operations review is required.</Text> : null}
+            {checklist.vehicleHold ? (
+              <Text style={styles.error} accessibilityRole="alert">
+                This vehicle has an open post-trip hold. You can still inspect it, but the trip cannot start until Operations clears the hold.
+              </Text>
+            ) : null}
             {submittedOutcome && checklist.latestInspection ? (
               <View style={submittedOutcome === "FAIL" ? styles.draftBanner : styles.infoBanner}>
                 <Text style={styles.bannerTitle}>Inspection already submitted</Text>

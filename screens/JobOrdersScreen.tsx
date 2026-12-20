@@ -8,6 +8,7 @@ import { COLORS } from "../constants/colors";
 import { useJobOrdersStore, useMyJobOrders } from "../stores/jobOrdersStore";
 import { emptyFilterMessage, filterJobOrders, type DateFilter, type StatusFilter } from "../utils/jobOrderFilters";
 import { JobOrderDetailsScreen } from "./JobOrderDetailsScreen";
+import { PostTripInspectionScreen } from "./PostTripInspectionScreen";
 import { PreTripInspectionScreen } from "./PreTripInspectionScreen";
 
 interface JobOrdersScreenProps {
@@ -32,6 +33,7 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
   );
   const [refreshing, setRefreshing] = useState(false);
   const [inspectionJobOrderId, setInspectionJobOrderId] = useState<string | null>(null);
+  const [postTripJobOrderId, setPostTripJobOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedId(initialJobOrderId ?? null);
@@ -56,11 +58,15 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
         setInspectionJobOrderId(null);
         return true;
       }
+      if (postTripJobOrderId) {
+        setPostTripJobOrderId(null);
+        return true;
+      }
       closeDetails();
       return true;
     });
     return () => sub.remove();
-  }, [selectedId, inspectionJobOrderId, closeDetails]);
+  }, [selectedId, inspectionJobOrderId, postTripJobOrderId, closeDetails]);
 
   const visible = useMemo(() => filterJobOrders(jobOrders, status, date), [jobOrders, status, date]);
 
@@ -80,12 +86,16 @@ export function JobOrdersScreen({ initialJobOrderId, fromNotification = false, o
     if (inspectionJobOrderId === selected.id) {
       return <PreTripInspectionScreen jobOrder={selected} onBack={() => setInspectionJobOrderId(null)} />;
     }
+    if (postTripJobOrderId === selected.id) {
+      return <PostTripInspectionScreen jobOrder={selected} onBack={() => setPostTripJobOrderId(null)} />;
+    }
     return (
       <JobOrderDetailsScreen
         jobOrder={selected}
         onBack={closeDetails}
         backLabel={returnsToNotifications ? "Back to notifications" : undefined}
         onPreTripInspection={isDriver ? () => setInspectionJobOrderId(selected.id) : undefined}
+        onPostTripInspection={isDriver ? () => setPostTripJobOrderId(selected.id) : undefined}
       />
     );
   }

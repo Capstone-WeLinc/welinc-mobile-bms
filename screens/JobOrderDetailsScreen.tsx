@@ -8,6 +8,7 @@ import { COLORS } from "../constants/colors";
 import type { JobOrder } from "../types/bms";
 import { formatLongDate, formatTime12h } from "../utils/dates";
 import { formatPeso } from "../utils/money";
+import { canOfferPostTripInspection } from "../utils/postTripEligibility";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -47,11 +48,13 @@ interface JobOrderDetailsScreenProps {
   jobOrder: JobOrder;
   onBack: () => void;
   onPreTripInspection?: () => void;
+  /** Spec bms/0085: shown after the post-service form is submitted; the server checks the recorded trip start. */
+  onPostTripInspection?: () => void;
   /** Screen reader label of the back button */
   backLabel?: string;
 }
 
-export function JobOrderDetailsScreen({ jobOrder: jo, onBack, onPreTripInspection, backLabel = "Back to job orders" }: JobOrderDetailsScreenProps) {
+export function JobOrderDetailsScreen({ jobOrder: jo, onBack, onPreTripInspection, onPostTripInspection, backLabel = "Back to job orders" }: JobOrderDetailsScreenProps) {
   const insets = useSafeAreaInsets();
   const total = jo.charges.reduce((sum, line) => sum + line.amount, 0);
   const callClient = () => void Linking.openURL(`tel:${jo.contactNumber.replace(/\s/g, "")}`);
@@ -173,6 +176,15 @@ export function JobOrderDetailsScreen({ jobOrder: jo, onBack, onPreTripInspectio
             <Text style={styles.tripReadinessText}>Inspect the assigned vehicle before starting the trip.</Text>
             <TouchableOpacity style={styles.preTripButton} onPress={onPreTripInspection} accessibilityRole="button">
               <Text style={styles.preTripButtonText}>Pre-trip Inspection</Text>
+            </TouchableOpacity>
+          </Section>
+        ) : null}
+
+        {onPostTripInspection && canOfferPostTripInspection(jo, true) ? (
+          <Section title="Post-trip inspection">
+            <Text style={styles.tripReadinessText}>Inspect the vehicle now that the trip is over.</Text>
+            <TouchableOpacity style={styles.preTripButton} onPress={onPostTripInspection} accessibilityRole="button">
+              <Text style={styles.preTripButtonText}>Post-trip Inspection</Text>
             </TouchableOpacity>
           </Section>
         ) : null}

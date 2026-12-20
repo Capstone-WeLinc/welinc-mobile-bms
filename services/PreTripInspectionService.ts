@@ -10,6 +10,8 @@ export type PreTripChecklist = {
   items: { code: string; description: string }[];
   tripStarted: boolean;
   openHold: boolean;
+  /** Spec bms/0085: an open post-trip hold on this vehicle blocks trip start; inspecting is still allowed. */
+  vehicleHold?: boolean;
   latestInspection?: SavedPreTripInspection | null;
 };
 
