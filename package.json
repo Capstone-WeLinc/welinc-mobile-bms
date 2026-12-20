@@ -31,7 +31,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test:post-service-upload": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/postServiceUpload.test.mjs",
-    "test:trip-start-eligibility": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/tripStartEligibility.test.mjs"
+    "test:trip-start-eligibility": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/tripStartEligibility.test.mjs",
+    "test:post-trip-eligibility": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/postTripEligibility.test.mjs"
   },
   "private": true
 }
