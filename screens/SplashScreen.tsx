@@ -6,7 +6,7 @@ interface SplashScreenProps {
 
 const welincLogo = require("../assets/welinc_logo.jpg");
 
-/** Same look as the VRMS/VMMS splash screen. Tap anywhere to continue. */
+/** Same look as the VRMS/VMMMS splash screen. Tap anywhere to continue. */
 export function SplashScreen({ onContinue }: SplashScreenProps) {
   return (
     <Pressable accessibilityLabel="Open WeLinc Logistics. Tap to continue." accessibilityRole="button" onPress={onContinue} style={styles.touchTarget}>

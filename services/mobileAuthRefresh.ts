@@ -1,7 +1,7 @@
 import axios, { isAxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 import * as SecureStore from "expo-secure-store";
 
-// Same session flow as the VRMS/VMMS app, with the BMS client and audience.
+// Same session flow as the VRMS/VMMMS app, with the BMS client and audience.
 export const ACCESS_TOKEN_KEY = "bms_access_token";
 export const REFRESH_TOKEN_KEY = "bms_refresh_token";
 export const USER_KEY = "bms_authenticated_user";

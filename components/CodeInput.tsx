@@ -13,7 +13,7 @@ interface CodeInputProps {
 
 /**
  * A 6 digit code entry: six boxes over one hidden text field, so paste and the
- * phone's "fill code from email/SMS" suggestion both work. Same look as the VRMS/VMMS app.
+ * phone's "fill code from email/SMS" suggestion both work. Same look as the VRMS/VMMMS app.
  */
 export const CodeInput = forwardRef<TextInput, CodeInputProps>(function CodeInput(
   { value, onChange, onSubmit, editable = true, accessibilityLabel },
