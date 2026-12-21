@@ -66,7 +66,7 @@ export type JobOrder = {
   helperNames: string[];
   garage: string;
   vehicle: string;
-  /** Existing VMMS vehicle ID from the confirmed dispatch assignment; null for subcontracted trips. */
+  /** Existing VMMMS vehicle ID from the confirmed dispatch assignment; null for subcontracted trips. */
   vehicleId?: string | null;
 
   // Route
@@ -153,7 +153,7 @@ export type PostServiceRecord = {
   issueDetails: string;
   /** Driver-submitted closing odometer in kilometres. */
   odometerKm?: number | null;
-  /** VMMS vehicle ID from the job-order snapshot when this submission was made. */
+  /** VMMMS vehicle ID from the job-order snapshot when this submission was made. */
   vmmsVehicleId?: string | null;
   /** ISO timestamp */
   submittedAt: string;

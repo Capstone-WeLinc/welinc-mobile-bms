@@ -1,7 +1,7 @@
 # BMS mobile offline database
 
 The app creates `bms_mobile.db` automatically on first launch using Expo SQLite
-(same setup as the VRMS/VMMS mobile app). SQLite is the source of truth on the
+(same setup as the VRMS/VMMMS mobile app). SQLite is the source of truth on the
 phone; the zustand stores in `stores/` are in-memory copies the screens render.
 
 | Table                  | Holds                                         | Written by                    |
